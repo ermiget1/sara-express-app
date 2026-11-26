@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sara Express LLC">
+  <meta name="theme-color" content="#0F172A">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <title>Offline Mode — Sara Express LLC</title>
+  <link rel="stylesheet" href="/static/style.css?v=tranware_fit_2026">
+  <style>
+    .offline-tabs {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
+      background: #FFFFFF;
+      padding: 0.5rem;
+      border-radius: 12px;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .offline-tab {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 0.55rem 0.9rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .offline-tab.active {
+      background: #0F172A;
+      color: #FFFFFF;
+    }
+    .offline-section {
+      display: none;
+    }
+    .offline-section.active {
+      display: block;
+    }
+    .status-pill-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .status-pill-inline.offline {
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #FDE68A;
+    }
+    .status-pill-inline.online {
+      background: #ECFDF5;
+      color: #065F46;
+      border: 1px solid #A7F3D0;
+    }
+    .offline-row-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      margin-bottom: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.85rem;
+    }
+    .field-group label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 0.3rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .field-group input, .field-group select {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #FFFFFF;
+      box-sizing: border-box;
+    }
+    .sub-card {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 0.9rem;
+      margin-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">
+      <img src="/static/logo.png" alt="Logo" style="height: 34px; width: auto; border-radius: 6px; object-fit: contain;">
+      <div class="brand-text">
+        <span class="brand-name">Sara Express LLC</span>
+        <span class="brand-sub">OFFLINE iPHONE WORKSPACE</span>
+      </div>
+    </div>
+    <div class="nav-actions" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+      <button type="button" onclick="offlineBackSmart()" class="btn btn-secondary" style="padding: 0.4rem 0.75rem; font-size: 0.82rem; font-weight: 700;">&larr; Back</button>
+      <span id="conn-pill" class="status-pill-inline offline">📵 Offline Mode</span>
+      <button id="sync-now-btn" onclick="handleManualSync()" class="btn btn-primary" style="display: none; padding: 0.45rem 0.85rem; font-size: 0.82rem;">⬆️ Sync Pending</button>
+      <a id="live-app-link" href="/" class="btn btn-secondary" style="padding: 0.45rem 0.85rem; font-size: 0.82rem; text-decoration: none;">🌐 Live App</a>
+    </div>
+  </nav>
+
+  <main class="container" style="padding-bottom: 3rem;">
+    <div id="sync-alert-bar" style="display: none; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E40AF; border-radius: 10px; padding: 0.75rem 1rem; margin-bottom: 1rem; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+      <div>
+        <strong>⏳ <span id="pending-count-text">0</span> Offline Draft(s) Waiting to Sync</strong>
+        <div style="font-size: 0.8rem; opacity: 0.9;">Saved safely in your iPhone's IndexedDB. They will upload automatically when internet reconnects.</div>
+      </div>
+      <button onclick="handleManualSync()" class="btn btn-primary" style="padding: 0.45rem 0.9rem; font-size: 0.82rem;">Sync Now</button>
+    </div>
+
+    <div class="offline-tabs">
+      <button class="offline-tab active" onclick="switchTab('dashboard', this)">📊 Dashboard</button>
+      <button class="offline-tab" onclick="switchTab('drivers', this)">🚛 Drivers</button>
+      <button class="offline-tab" onclick="switchTab('settlements', this)">📄 Settlements</button>
+      <button class="offline-tab" onclick="switchTab('new-draft', this)">➕ New Draft (Offline)</button>
+      <button class="offline-tab" onclick="switchTab('payments', this)">🧾 1099 Drafts</button>
+    </div>
+
+    <!-- DASHBOARD TAB -->
+    <section id="tab-dashboard" class="offline-section active">
+      <div class="page-header" style="margin-bottom: 1rem;">
+        <div>
+          <h1 style="margin: 0; font-size: 1.45rem;">Offline Executive Snapshot</h1>
+          <p style="margin: 0.25rem 0 0; color: #64748B; font-size: 0.88rem;">Last synced to phone: <strong id="dash-last-synced">Checking...</strong></p>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">ACTIVE DRIVERS</div>
+          <div class="metric-value" id="kpi-drivers">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">STORED SETTLEMENTS</div>
+          <div class="metric-value" id="kpi-settlements">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">PENDING OFFLINE DRAFTS</div>
+          <div class="metric-value" id="kpi-pending" style="color: #D97706;">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">1099 PAYMENTS STORED</div>
+          <div class="metric-value" id="kpi-payments">0</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 1.25rem; padding: 1.25rem;">
+        <h3 style="margin-top: 0; font-size: 1rem;">How Full Offline Mode Works on iPhone</h3>
+        <ul style="margin: 0.5rem 0 0; padding-left: 1.2rem; color: #475569; font-size: 0.88rem; line-height: 1.6;">
+          <li><strong>View Everything Offline:</strong> Browse all drivers, settlements, loads, deductions, and 1099 drafts even in Airplane Mode.</li>
+          <li><strong>Create Drafts Offline:</strong> Use the <strong>➕ New Draft (Offline)</strong> tab to add a settlement, loads, and deductions with exact calculator preview.</li>
+          <li><strong>Automatic Cloud Sync:</strong> As soon as your iPhone gets signal or Wi-Fi, queued drafts automatically upload to the live server.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- DRIVERS TAB -->
+    <section id="tab-drivers" class="offline-section">
+      <div class="card" style="padding: 1rem; margin-bottom: 1rem;">
+        <input id="driver-search" type="text" placeholder="Search drivers by name, code, or truck #..." oninput="renderDrivers()" style="width: 100%; padding: 0.6rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 8px; box-sizing: border-box;">
+      </div>
+      <div id="drivers-list"></div>
+    </section>
+
+    <!-- SETTLEMENTS TAB -->
+    <section id="tab-settlements" class="offline-section">
+      <div class="card" style="padding: 1rem; margin-bottom: 1rem;">
+        <input id="settlement-search" type="text" placeholder="Search by settlement #, driver name, or status..." oninput="renderSettlements()" style="width: 100%; padding: 0.6rem 0.85rem; border: 1px solid #CBD5E1; border-radius: 8px; box-sizing: border-box;">
+      </div>
+      <div id="settlements-list"></div>
+    </section>
+
+    <!-- NEW DRAFT (OFFLINE) TAB -->
+    <section id="tab-new-draft" class="offline-section">
+      <div class="card" style="padding: 1.25rem;">
+        <h2 style="margin: 0 0 0.25rem; font-size: 1.2rem;">Create Draft Settlement (Offline)</h2>
+        <p style="margin: 0 0 1rem; color: #64748B; font-size: 0.85rem;">Saved directly on your iPhone and queued for automatic upload when online.</p>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label>Driver *</label>
+            <select id="nd-driver" onchange="onOfflineDriverChange()"></select>
+          </div>
+          <div class="field-group">
+            <label>Tractor / Truck #</label>
+            <input id="nd-tractor" type="text" placeholder="e.g. 17">
+          </div>
+          <div class="field-group">
+            <label>Period Start *</label>
+            <input id="nd-start" type="date">
+          </div>
+          <div class="field-group">
+            <label>Period End *</label>
+            <input id="nd-end" type="date">
+          </div>
+          <div class="field-group">
+            <label>Settlement Date *</label>
+            <input id="nd-date" type="date">
+          </div>
+          <div class="field-group">
+            <label>Operator Type</label>
+            <select id="nd-op-type" onchange="recalcOfflinePreview()">
+              <option value="Owner Operator">Owner Operator (Gross - Deductions)</option>
+              <option value="Percentage Operator">Percentage Operator ((Gross - Deductions) × %)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>Driver Share % (if Percentage Operator)</label>
+            <input id="nd-op-pct" type="number" step="0.01" min="0" max="100" value="0" oninput="recalcOfflinePreview()">
+          </div>
+          <div class="field-group">
+            <label>Payment Method</label>
+            <select id="nd-pay-method">
+              <option value="ACH">ACH</option>
+              <option value="Check">Check</option>
+              <option value="Zelle">Zelle</option>
+              <option value="Wire">Wire</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sub-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+            <strong style="font-size: 0.92rem;">Loads</strong>
+            <button type="button" onclick="addOfflineLoadRow()" class="btn btn-secondary" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;">+ Add Load</button>
+          </div>
+          <div id="nd-loads-container"></div>
+        </div>
+
+        <div class="sub-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+            <strong style="font-size: 0.92rem;">Deductions</strong>
+            <button type="button" onclick="addOfflineDedRow()" class="btn btn-secondary" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;">+ Add Deduction</button>
+          </div>
+          <div id="nd-deds-container"></div>
+        </div>
+
+        <div style="margin-top: 1rem; background: #0F172A; color: #FFFFFF; border-radius: 10px; padding: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+          <div style="display: flex; gap: 1.5rem; flex-wrap: wrap; font-size: 0.85rem;">
+            <div>Gross Freight: <strong id="prev-gross">$0.00</strong></div>
+            <div>Deductions: <strong id="prev-ded">$0.00</strong></div>
+            <div>Net Settlement: <strong id="prev-net" style="color: #34D399; font-size: 1.05rem;">$0.00</strong></div>
+          </div>
+          <button type="button" onclick="saveOfflineDraft()" class="btn btn-primary" style="background: #10B981; border-color: #10B981; font-weight: 700;">💾 Save Offline Draft</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1099 DRAFTS TAB -->
+    <section id="tab-payments" class="offline-section">
+      <div id="payments-list"></div>
+    </section>
+  </main>
+
+  <!-- Settlement Detail Modal -->
+  <div id="offline-detail-modal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #FFFFFF; border-radius: 12px; width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25);">
+      <div style="background: #0F172A; color: #FFFFFF; padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0;">
+        <div>
+          <h3 id="det-title" style="margin: 0; font-size: 1.05rem;">Settlement</h3>
+          <div id="det-sub" style="font-size: 0.78rem; opacity: 0.85;"></div>
+        </div>
+        <button onclick="document.getElementById('offline-detail-modal').style.display='none'" style="background: transparent; border: none; color: #FFFFFF; font-size: 1.5rem; cursor: pointer;">&times;</button>
+      </div>
+      <div id="det-body" style="padding: 1.25rem;"></div>
+    </div>
+  </div>
+
+  <script src="/static/offline_storage.js"></script>
+  <script>
+    let cacheState = {
+      drivers: [],
+      settlements: [],
+      loads: [],
+      deductions: [],
+      payments: [],
+      queue: [],
+      meta: []
+    };
+
+    function fmtMoney(val) {
+      const n = Number(val || 0);
+      return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function roundCents(val) {
+      return Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function offlineBackSmart() {
+      const modal = document.getElementById('offline-detail-modal');
+      if (modal && modal.style.display === 'flex') {
+        modal.style.display = 'none';
+        return;
+      }
+      const activeSec = document.querySelector('.offline-section.active');
+      if (activeSec && activeSec.id !== 'tab-dashboard') {
+        switchTab('dashboard', document.querySelectorAll('.offline-tab')[0]);
+        return;
+      }
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.href = '/';
+      }
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.offline-section').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.offline-tab').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById('tab-' + name);
+      if (target) target.classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    function updateConnUI() {
+      const pill = document.getElementById('conn-pill');
+      const syncBtn = document.getElementById('sync-now-btn');
+      const alertBar = document.getElementById('sync-alert-bar');
+      const pendingText = document.getElementById('pending-count-text');
+      const qLen = cacheState.queue.length;
+
+      if (navigator.onLine) {
+        pill.className = 'status-pill-inline online';
+        pill.textContent = '🟢 Online (Synced Ready)';
+        syncBtn.style.display = qLen > 0 ? 'inline-block' : 'none';
+      } else {
+        pill.className = 'status-pill-inline offline';
+        pill.textContent = '📵 Offline Mode';
+        syncBtn.style.display = 'none';
+      }
+
+      if (qLen > 0) {
+        alertBar.style.display = 'flex';
+        pendingText.textContent = qLen;
+      } else {
+        alertBar.style.display = 'none';
+      }
+    }
+
+    async function loadOfflineState() {
+      const [drivers, settlements, loads, deductions, payments, queue, meta] = await Promise.all([
+        getAllFromStore('drivers'),
+        getAllFromStore('settlements'),
+        getAllFromStore('settlement_loads'),
+        getAllFromStore('settlement_deductions'),
+        getAllFromStore('payments_1099'),
+        getOfflineQueue(),
+        getAllFromStore('meta')
+      ]);
+
+      cacheState = { drivers, settlements, loads, deductions, payments, queue, meta };
+
+      document.getElementById('kpi-drivers').textContent = drivers.filter(d => d.is_active === 1 || d.is_active === undefined).length;
+      document.getElementById('kpi-settlements').textContent = settlements.length;
+      document.getElementById('kpi-pending').textContent = queue.length;
+      document.getElementById('kpi-payments').textContent = payments.length;
+
+      const savedMeta = meta.find(m => m.key === 'local_saved_at');
+      const ls = localStorage.getItem('local_device_last_saved');
+      const ts = savedMeta ? savedMeta.value : ls;
+      document.getElementById('dash-last-synced').textContent = ts ? new Date(ts).toLocaleString() : 'Not synced yet';
+
+      updateConnUI();
+      populateDriverSelect();
+      renderDrivers();
+      renderSettlements();
+      renderPayments();
+    }
+
+    function populateDriverSelect() {
+      const sel = document.getElementById('nd-driver');
+      if (!sel) return;
+      const active = cacheState.drivers.filter(d => d.is_active === 1 || d.is_active === undefined);
+      if (active.length === 0) {
+        sel.innerHTML = '<option value="">No drivers saved offline yet</option>';
+        return;
+      }
+      sel.innerHTML = active.map(d =>
+        `<option value="${d.id}">${escapeHtml(d.full_name)} (${escapeHtml(d.tractor_number || 'No Truck')})</option>`
+      ).join('');
+      onOfflineDriverChange();
+    }
+
+    function onOfflineDriverChange() {
+      const id = Number(document.getElementById('nd-driver').value);
+      const drv = cacheState.drivers.find(d => Number(d.id) === id);
+      if (!drv) return;
+      document.getElementById('nd-tractor').value = drv.tractor_number || '';
+      const opType = (drv.operator_type || 'Owner Operator').trim();
+      document.getElementById('nd-op-type').value = opType === 'Percentage Operator' ? 'Percentage Operator' : 'Owner Operator';
+      document.getElementById('nd-op-pct').value = drv.operator_percentage || 0;
+      document.getElementById('nd-pay-method').value = drv.payment_method || 'ACH';
+      recalcOfflinePreview();
+    }
+
+    function addOfflineLoadRow() {
+      const wrap = document.getElementById('nd-loads-container');
+      const div = document.createElement('div');
+      div.className = 'nd-load-row';
+      div.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0.5rem;margin-bottom:0.6rem;padding-bottom:0.6rem;border-bottom:1px dashed #CBD5E1;';
+      div.innerHTML = `
+        <input type="text" class="ld-num" placeholder="Load #" style="padding:0.45rem;border:1px solid #CBD5E1;border-radius:6px;">
+        <input type="text" class="ld-orig" placeholder="Origin" style="padding:0.45rem;border:1px solid #CBD5E1;border-radius:6px;">
+        <input type="text" class="ld-dest" placeholder="Destination" style="padding:0.45rem;border:1px solid #CBD5E1;border-radius:6px;">
+        <input type="number" class="ld-miles" placeholder="Miles" value="0" style="padding:0.45rem;border:1px solid #CBD5E1;border-radius:6px;">
+        <input type="number" step="0.01" class="ld-gross" placeholder="Gross $" value="0" oninput="recalcOfflinePreview()" style="padding:0.45rem;border:1px solid #CBD5E1;border-radius:6px;">
+        <button type="button" onclick="this.parentElement.remove();recalcOfflinePreview()" class="btn btn-secondary" style="padding:0.35rem;color:#DC2626;">Remove</button>
+      `;
+      wrap.appendChild(div);
+    }
+
+    function addOfflineDedRow() {
+      const wrap = document.getElementById('nd-deds-container');
+      const div = document.createElement('div');
+      div.className = 'nd-ded-row';
+      div.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.5rem;margin-bottom:0.6rem;padding-bottom:0.6rem;border-bottom:1px dashed #CBD5E1;';
+      div.innerHTML = `
+        <input type="text" class="dd-desc" placeholder="Description (e.g. Fuel, ELD)" style="padding:0.45rem;border:1px solid #CBD5E1;border-radius:6px;">
+        <select class="dd-cat" style="padding:0.45rem;border:1px solid #CBD5E1;border-radius:6px;">
+          <option value="Fuel">Fuel</option>
+          <option value="ELD">ELD</option>
+          <option value="IFTA">IFTA</option>
+          <option value="Insurance">Insurance</option>
+          <option value="Dispatch Fee">Dispatch Fee</option>
+          <option value="Repair">Repair</option>
+          <option value="Advance">Advance</option>
+          <option value="Other">Other</option>
+        </select>
+        <input type="number" step="0.01" class="dd-amt" placeholder="Flat Amount $" value="0" oninput="recalcOfflinePreview()" style="padding:0.45rem;border:1px solid #CBD5E1;border-radius:6px;">
+        <input type="number" step="0.01" class="dd-pct" placeholder="Or % of Gross" value="0" oninput="recalcOfflinePreview()" style="padding:0.45rem;border:1px solid #CBD5E1;border-radius:6px;">
+        <button type="button" onclick="this.parentElement.remove();recalcOfflinePreview()" class="btn btn-secondary" style="padding:0.35rem;color:#DC2626;">Remove</button>
+      `;
+      wrap.appendChild(div);
+    }
+
+    function computeOfflineTotals() {
+      let grossFreight = 0;
+      let totalMiles = 0;
+      const loads = [];
+      document.querySelectorAll('.nd-load-row').forEach(row => {
+        const gf = roundCents(row.querySelector('.ld-gross').value);
+        const miles = parseInt(row.querySelector('.ld-miles').value || '0', 10) || 0;
+        grossFreight = roundCents(grossFreight + gf);
+        totalMiles += miles;
+        loads.push({
+          load_number: row.querySelector('.ld-num').value || 'LOAD',
+          origin: row.querySelector('.ld-orig').value || '',
+          destination: row.querySelector('.ld-dest').value || '',
+          miles: miles,
+          gross_freight: gf.toFixed(2)
+        });
+      });
+
+      let totalDed = 0;
+      const deductions = [];
+      document.querySelectorAll('.nd-ded-row').forEach(row => {
+        const pct = Number(row.querySelector('.dd-pct').value || 0);
+        const flat = roundCents(row.querySelector('.dd-amt').value || 0);
+        const computedAmt = pct > 0 ? roundCents(grossFreight * (pct / 100.0)) : flat;
+        totalDed = roundCents(totalDed + computedAmt);
+        deductions.push({
+          description: row.querySelector('.dd-desc').value || row.querySelector('.dd-cat').value,
+          category: row.querySelector('.dd-cat').value,
+          amount: computedAmt.toFixed(2),
+          percentage: pct
+        });
+      });
+
+      const opType = document.getElementById('nd-op-type').value;
+      const opPct = Number(document.getElementById('nd-op-pct').value || 0);
+      const baseNet = roundCents(grossFreight - totalDed);
+      const net = (opType === 'Percentage Operator' && opPct > 0)
+        ? roundCents(baseNet * (opPct / 100.0))
+        : baseNet;
+
+      return { grossFreight, totalMiles, totalDed, net, opType, opPct, loads, deductions };
+    }
+
+    function recalcOfflinePreview() {
+      const t = computeOfflineTotals();
+      document.getElementById('prev-gross').textContent = fmtMoney(t.grossFreight);
+      document.getElementById('prev-ded').textContent = fmtMoney(t.totalDed);
+      document.getElementById('prev-net').textContent = fmtMoney(t.net);
+    }
+
+    async function saveOfflineDraft() {
+      const driverId = Number(document.getElementById('nd-driver').value);
+      if (!driverId) {
+        alert('Please select a driver.');
+        return;
+      }
+      const start = document.getElementById('nd-start').value;
+      const end = document.getElementById('nd-end').value;
+      const sdate = document.getElementById('nd-date').value;
+      if (!start || !end || !sdate) {
+        alert('Please fill in Period Start, Period End, and Settlement Date.');
+        return;
+      }
+
+      const t = computeOfflineTotals();
+      const tempId = -Math.floor(Date.now() / 1000);
+      const tempNum = 'OFFLINE-' + Math.abs(tempId).toString().slice(-5);
+
+      const action = {
+        type: 'create_settlement',
+        settlement_number: tempNum,
+        driver_id: driverId,
+        period_start_date: start,
+        period_end_date: end,
+        settlement_date: sdate,
+        payment_method: document.getElementById('nd-pay-method').value,
+        tractor_number: document.getElementById('nd-tractor').value,
+        operator_type: t.opType,
+        operator_percentage: t.opPct,
+        loads: t.loads.map(l => Object.assign({}, l, { ship_date: sdate })),
+        deductions: t.deductions.map(d => Object.assign({}, d, { deduction_date: sdate, note: 'Created offline' }))
+      };
+
+      const localId = await queueOfflineAction(action);
+
+      // Also insert into local IndexedDB viewer stores immediately so user sees it right away
+      await putInStore('settlements', {
+        id: tempId,
+        settlement_number: tempNum,
+        driver_id: driverId,
+        period_start_date: start,
+        period_end_date: end,
+        settlement_date: sdate,
+        payment_method: action.payment_method,
+        tractor_number: action.tractor_number,
+        operator_type: t.opType,
+        operator_percentage: t.opPct,
+        status: 'Pending Sync (Offline)',
+        total_loads: t.loads.length,
+        total_miles: t.totalMiles,
+        gross_freight: t.grossFreight.toFixed(2),
+        gross_driver_earnings: t.grossFreight.toFixed(2),
+        total_deductions: t.totalDed.toFixed(2),
+        net_settlement: t.net.toFixed(2),
+        is_offline_draft: true,
+        local_queue_id: localId
+      });
+
+      for (let i = 0; i < t.loads.length; i++) {
+        await putInStore('settlement_loads', Object.assign({
+          id: tempId * 100 - i - 1,
+          settlement_id: tempId,
+          ship_date: sdate
+        }, t.loads[i]));
+      }
+      for (let i = 0; i < t.deductions.length; i++) {
+        await putInStore('settlement_deductions', Object.assign({
+          id: tempId * 100 - 50 - i,
+          settlement_id: tempId,
+          deduction_date: sdate
+        }, t.deductions[i]));
+      }
+
+      await loadOfflineState();
+      if (navigator.onLine) {
+        if (confirm('Offline draft saved! You are currently online — sync it to the server right now?')) {
+          await handleManualSync();
+          return;
+        }
+      } else {
+        alert(`Saved "${tempNum}" offline on your phone! It will sync automatically when you have internet.`);
+      }
+      switchTab('settlements', document.querySelectorAll('.offline-tab')[2]);
+    }
+
+    async function handleManualSync() {
+      await syncOfflineQueue(false);
+      await loadOfflineState();
+    }
+
+    function renderDrivers() {
+      const q = (document.getElementById('driver-search').value || '').toLowerCase();
+      const wrap = document.getElementById('drivers-list');
+      const filtered = cacheState.drivers.filter(d =>
+        (d.full_name || '').toLowerCase().includes(q) ||
+        (d.driver_code || '').toLowerCase().includes(q) ||
+        (d.tractor_number || '').toLowerCase().includes(q)
+      );
+      if (filtered.length === 0) {
+        wrap.innerHTML = '<div class="card" style="padding:1.5rem;text-align:center;color:#64748B;">No drivers found in device storage.</div>';
+        return;
+      }
+      wrap.innerHTML = filtered.map(d => `
+        <div class="offline-row-card">
+          <div>
+            <div style="font-weight:700;color:#0F172A;font-size:1rem;">${escapeHtml(d.full_name)}</div>
+            <div style="font-size:0.82rem;color:#64748B;margin-top:0.2rem;">
+              Code: ${escapeHtml(d.driver_code || '-')} • Truck: ${escapeHtml(d.tractor_number || '-')} • ${escapeHtml(d.phone || 'No Phone')}
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <span class="badge">${escapeHtml(d.operator_type || 'Owner Operator')}${d.operator_type === 'Percentage Operator' ? ' (' + (d.operator_percentage || 0) + '%)' : ''}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderSettlements() {
+      const q = (document.getElementById('settlement-search').value || '').toLowerCase();
+      const wrap = document.getElementById('settlements-list');
+      const drvMap = {};
+      cacheState.drivers.forEach(d => { drvMap[d.id] = d.full_name; });
+
+      const sorted = [...cacheState.settlements].sort((a, b) => (b.settlement_date || '').localeCompare(a.settlement_date || ''));
+      const filtered = sorted.filter(s => {
+        const dname = (drvMap[s.driver_id] || '').toLowerCase();
+        return (s.settlement_number || '').toLowerCase().includes(q) ||
+               dname.includes(q) ||
+               (s.status || '').toLowerCase().includes(q);
+      });
+
+      if (filtered.length === 0) {
+        wrap.innerHTML = '<div class="card" style="padding:1.5rem;text-align:center;color:#64748B;">No settlements stored offline yet.</div>';
+        return;
+      }
+
+      wrap.innerHTML = filtered.map(s => {
+        const dname = drvMap[s.driver_id] || ('Driver #' + s.driver_id);
+        return `
+          <div class="offline-row-card" style="cursor:pointer;" onclick="openSettlementDetail(${s.id})">
+            <div>
+              <div style="font-weight:700;color:#0F172A;">${escapeHtml(s.settlement_number)} — ${escapeHtml(dname)}</div>
+              <div style="font-size:0.82rem;color:#64748B;margin-top:0.2rem;">
+                Period: ${escapeHtml(s.period_start_date)} to ${escapeHtml(s.period_end_date)} • Loads: ${s.total_loads || 0}
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-weight:800;color:#059669;font-size:1.05rem;">${fmtMoney(s.net_settlement)}</div>
+              <span class="badge">${escapeHtml(s.status || 'Draft')}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openSettlementDetail(settleId) {
+      const s = cacheState.settlements.find(x => Number(x.id) === Number(settleId));
+      if (!s) return;
+      const drv = cacheState.drivers.find(d => Number(d.id) === Number(s.driver_id));
+      const loads = cacheState.loads.filter(l => Number(l.settlement_id) === Number(settleId));
+      const deds = cacheState.deductions.filter(d => Number(d.settlement_id) === Number(settleId));
+
+      document.getElementById('det-title').textContent = `${s.settlement_number} — ${drv ? drv.full_name : 'Driver #' + s.driver_id}`;
+      document.getElementById('det-sub').textContent = `Period: ${s.period_start_date} to ${s.period_end_date} | Status: ${s.status}`;
+
+      const loadsHtml = loads.length === 0
+        ? '<p style="color:#64748B;font-size:0.85rem;">No loads recorded.</p>'
+        : `<table class="data-table" style="width:100%;font-size:0.85rem;">
+            <thead><tr><th>Load #</th><th>Route</th><th>Miles</th><th style="text-align:right;">Gross</th></tr></thead>
+            <tbody>${loads.map(l => `<tr><td>${escapeHtml(l.load_number)}</td><td>${escapeHtml(l.origin)} → ${escapeHtml(l.destination)}</td><td>${l.miles || 0}</td><td style="text-align:right;">${fmtMoney(l.gross_freight)}</td></tr>`).join('')}</tbody>
+          </table>`;
+
+      const dedsHtml = deds.length === 0
+        ? '<p style="color:#64748B;font-size:0.85rem;">No deductions recorded.</p>'
+        : `<table class="data-table" style="width:100%;font-size:0.85rem;">
+            <thead><tr><th>Description</th><th>Category</th><th style="text-align:right;">Amount</th></tr></thead>
+            <tbody>${deds.map(d => `<tr><td>${escapeHtml(d.description)}</td><td>${escapeHtml(d.category)}</td><td style="text-align:right;color:#DC2626;">-${fmtMoney(d.amount)}</td></tr>`).join('')}</tbody>
+          </table>`;
+
+      document.getElementById('det-body').innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;margin-bottom:1rem;text-align:center;">
+          <div style="background:#F8FAFC;padding:0.75rem;border-radius:8px;border:1px solid #E2E8F0;">
+            <div style="font-size:0.72rem;color:#64748B;font-weight:700;">GROSS FREIGHT</div>
+            <div style="font-weight:800;font-size:1.05rem;">${fmtMoney(s.gross_freight)}</div>
+          </div>
+          <div style="background:#FEF2F2;padding:0.75rem;border-radius:8px;border:1px solid #FECACA;">
+            <div style="font-size:0.72rem;color:#991B1B;font-weight:700;">DEDUCTIONS</div>
+            <div style="font-weight:800;font-size:1.05rem;color:#DC2626;">${fmtMoney(s.total_deductions)}</div>
+          </div>
+          <div style="background:#ECFDF5;padding:0.75rem;border-radius:8px;border:1px solid #A7F3D0;">
+            <div style="font-size:0.72rem;color:#065F46;font-weight:700;">NET PAY</div>
+            <div style="font-weight:800;font-size:1.05rem;color:#059669;">${fmtMoney(s.net_settlement)}</div>
+          </div>
+        </div>
+        <h4 style="margin:0.75rem 0 0.4rem;">Loads (${loads.length})</h4>
+        ${loadsHtml}
+        <h4 style="margin:1rem 0 0.4rem;">Deductions (${deds.length})</h4>
+        ${dedsHtml}
+      `;
+      document.getElementById('offline-detail-modal').style.display = 'flex';
+    }
+
+    function renderPayments() {
+      const wrap = document.getElementById('payments-list');
+      const drvMap = {};
+      cacheState.drivers.forEach(d => { drvMap[d.id] = d.full_name; });
+      if (cacheState.payments.length === 0) {
+        wrap.innerHTML = '<div class="card" style="padding:1.5rem;text-align:center;color:#64748B;">No 1099 payments stored offline yet.</div>';
+        return;
+      }
+      wrap.innerHTML = cacheState.payments.map(p => `
+        <div class="offline-row-card">
+          <div>
+            <div style="font-weight:700;color:#0F172A;">${escapeHtml(drvMap[p.driver_id] || ('Driver #' + p.driver_id))}</div>
+            <div style="font-size:0.82rem;color:#64748B;">Date: ${escapeHtml(p.payment_date)} • Truck: ${escapeHtml(p.tractor_number || '-')} • Year: ${p.pay_year || ''}</div>
+          </div>
+          <div style="font-weight:800;color:#059669;">${fmtMoney(p.amount_paid)}</div>
+        </div>
+      `).join('');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('nd-start').value = today;
+      document.getElementById('nd-end').value = today;
+      document.getElementById('nd-date').value = today;
+      addOfflineLoadRow();
+      loadOfflineState();
+    });
+
+    window.addEventListener('online', () => { updateConnUI(); loadOfflineState(); });
+    window.addEventListener('offline', updateConnUI);
+  </script>
+</body>
+</html>

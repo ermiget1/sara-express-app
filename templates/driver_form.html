@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if driver else 'Add New' }} Driver - Sara Express LLC{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ 'Edit Driver Profile' if driver else 'Add New Driver' }}</h1>
+    <p class="page-subtitle">Configure driver details, tractor assignment, default percentage, and payment method</p>
+  </div>
+  <div class="action-bar">
+    <a href="/drivers" class="btn btn-secondary">&larr; Back to Drivers</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Driver Information</span>
+  </div>
+  <div class="card-body">
+    <form method="POST" action="{{ '/drivers/' ~ driver.id ~ '/edit' if driver else '/drivers/new' }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Driver ID / Code *</label>
+          <input type="text" name="driver_code" class="form-control" value="{{ driver.driver_code if driver else default_driver_code }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Full Name *</label>
+          <input type="text" name="full_name" class="form-control" value="{{ driver.full_name if driver else '' }}" required placeholder="e.g. John Smith">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone Number</label>
+          <input type="text" name="phone" class="form-control" value="{{ driver.phone if driver else '' }}" placeholder="(303) 555-0199">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" name="email" class="form-control" value="{{ driver.email if driver else '' }}" placeholder="driver@example.com">
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group" style="grid-column: span 2;">
+          <label class="form-label">Street Address</label>
+          <input type="text" name="address" class="form-control" value="{{ driver.address if driver else '' }}" placeholder="123 Main St, Apt 4B">
+        </div>
+        <div class="form-group">
+          <label class="form-label">City</label>
+          <input type="text" name="city" class="form-control" value="{{ driver.city if driver else '' }}" placeholder="Denver">
+        </div>
+        <div class="form-group">
+          <label class="form-label">State</label>
+          <input type="text" name="state" class="form-control" value="{{ driver.state if driver else 'CO' }}" placeholder="CO">
+        </div>
+        <div class="form-group">
+          <label class="form-label">ZIP Code</label>
+          <input type="text" name="zip_code" class="form-control" value="{{ driver.zip_code if driver else '' }}" placeholder="80231">
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Tractor Number</label>
+          <input type="text" name="tractor_number" class="form-control" value="{{ driver.tractor_number if driver else '' }}" placeholder="e.g. 101">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Default Settlement Percentage (%) *</label>
+          <input type="number" step="0.01" min="0" max="100" name="default_percentage" class="form-control" value="{{ driver.default_percentage if driver else 88.0 }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Payment Method *</label>
+          <select name="payment_method" class="form-control">
+            <option value="ACH" {% if driver and driver.payment_method == 'ACH' %}selected{% endif %}>Direct Deposit (ACH)</option>
+            <option value="Check" {% if driver and driver.payment_method == 'Check' %}selected{% endif %}>Check</option>
+            <option value="Wire" {% if driver and driver.payment_method == 'Wire' %}selected{% endif %}>Wire Transfer</option>
+            <option value="Zelle" {% if driver and driver.payment_method == 'Zelle' %}selected{% endif %}>Zelle</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Start Date</label>
+          <input type="date" name="start_date" class="form-control" value="{{ driver.start_date if driver else today_str }}">
+        </div>
+        {% if driver %}
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select name="is_active" class="form-control">
+            <option value="1" {% if driver.is_active == 1 %}selected{% endif %}>Active</option>
+            <option value="0" {% if driver.is_active == 0 %}selected{% endif %}>Inactive</option>
+          </select>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Recurring Deductions & Payment Settings -->
+      <div style="margin-top: 2rem; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+          <div>
+            <h3 style="font-size: 1.1rem; color: var(--primary-navy); margin: 0; font-weight: 700;">⚙️ Recurring Deductions &amp; Payment Settings</h3>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.25rem 0 0 0;">
+              Configure standard deductions and recurring payments. When creating settlements, configured amounts will be inserted automatically. Set to "None" or $0.00 to disable.
+            </p>
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-top: 1rem;">
+          <div class="form-group">
+            <label class="form-label">Payment Frequency</label>
+            <select name="payment_frequency" class="form-control">
+              <option value="Weekly" {% if not driver or driver.payment_frequency == 'Weekly' %}selected{% endif %}>Weekly</option>
+              <option value="Bi-Weekly" {% if driver and driver.payment_frequency == 'Bi-Weekly' %}selected{% endif %}>Bi-Weekly</option>
+              <option value="Monthly" {% if driver and driver.payment_frequency == 'Monthly' %}selected{% endif %}>Monthly</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Recurring Base Pay / Payment Amount ($)</label>
+            <input type="number" step="0.01" min="0" name="recurring_payment_amount" class="form-control" value="{{ driver.recurring_payment_amount if driver and driver.recurring_payment_amount is not none else '0.00' }}" placeholder="0.00">
+          </div>
+        </div>
+
+        <div style="margin-top: 1.25rem;">
+          <label class="form-label" style="font-size: 0.9rem; font-weight: 700; color: var(--primary-navy); margin-bottom: 0.5rem; display: block;">
+            Recurring Deductions Configuration
+          </label>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+            <!-- ELD -->
+            <div style="background: #F8FAFC; padding: 1rem; border-radius: 6px; border: 1px solid #E2E8F0;">
+              <span style="font-weight: 700; color: #1E293B; display: block; margin-bottom: 0.5rem;">ELD Deduction</span>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                <div>
+                  <label class="form-label" style="font-size: 0.75rem;">Frequency</label>
+                  <select name="recurring_eld_frequency" class="form-control" style="font-size: 0.85rem;">
+                    <option value="None" {% if not driver or driver.recurring_eld_frequency == 'None' or not driver.recurring_eld_frequency %}selected{% endif %}>None (Disabled)</option>
+                    <option value="Weekly" {% if driver and driver.recurring_eld_frequency == 'Weekly' %}selected{% endif %}>Weekly</option>
+                    <option value="Monthly" {% if driver and driver.recurring_eld_frequency == 'Monthly' %}selected{% endif %}>Monthly</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" style="font-size: 0.75rem;">Amount ($)</label>
+                  <input type="number" step="0.01" min="0" name="recurring_eld_amount" class="form-control" style="font-size: 0.85rem;" value="{{ driver.recurring_eld_amount if driver and driver.recurring_eld_amount is not none else '0.00' }}" placeholder="0.00">
+                </div>
+              </div>
+            </div>
+
+            <!-- IFTA -->
+            <div style="background: #F8FAFC; padding: 1rem; border-radius: 6px; border: 1px solid #E2E8F0;">
+              <span style="font-weight: 700; color: #1E293B; display: block; margin-bottom: 0.5rem;">IFTA Deduction</span>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                <div>
+                  <label class="form-label" style="font-size: 0.75rem;">Frequency</label>
+                  <select name="recurring_ifta_frequency" class="form-control" style="font-size: 0.85rem;">
+                    <option value="None" {% if not driver or driver.recurring_ifta_frequency == 'None' or not driver.recurring_ifta_frequency %}selected{% endif %}>None (Disabled)</option>
+                    <option value="Weekly" {% if driver and driver.recurring_ifta_frequency == 'Weekly' %}selected{% endif %}>Weekly</option>
+                    <option value="Monthly" {% if driver and driver.recurring_ifta_frequency == 'Monthly' %}selected{% endif %}>Monthly</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" style="font-size: 0.75rem;">Amount ($)</label>
+                  <input type="number" step="0.01" min="0" name="recurring_ifta_amount" class="form-control" style="font-size: 0.85rem;" value="{{ driver.recurring_ifta_amount if driver and driver.recurring_ifta_amount is not none else '0.00' }}" placeholder="0.00">
+                </div>
+              </div>
+            </div>
+
+            <!-- Insurance -->
+            <div style="background: #F8FAFC; padding: 1rem; border-radius: 6px; border: 1px solid #E2E8F0;">
+              <span style="font-weight: 700; color: #1E293B; display: block; margin-bottom: 0.5rem;">Insurance Deduction</span>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                <div>
+                  <label class="form-label" style="font-size: 0.75rem;">Frequency</label>
+                  <select name="recurring_insurance_frequency" class="form-control" style="font-size: 0.85rem;">
+                    <option value="None" {% if not driver or driver.recurring_insurance_frequency == 'None' or not driver.recurring_insurance_frequency %}selected{% endif %}>None (Disabled)</option>
+                    <option value="Weekly" {% if driver and driver.recurring_insurance_frequency == 'Weekly' %}selected{% endif %}>Weekly</option>
+                    <option value="Monthly" {% if driver and driver.recurring_insurance_frequency == 'Monthly' %}selected{% endif %}>Monthly</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" style="font-size: 0.75rem;">Amount ($)</label>
+                  <input type="number" step="0.01" min="0" name="recurring_insurance_amount" class="form-control" style="font-size: 0.85rem;" value="{{ driver.recurring_insurance_amount if driver and driver.recurring_insurance_amount is not none else '0.00' }}" placeholder="0.00">
+                </div>
+              </div>
+            </div>
+          </div>
+      </div>
+
+      <!-- Operator Type and Percentage Selection -->
+      <div class="card" style="margin-top: 1.5rem; border: 1px solid #CBD5E1;">
+        <div class="card-header" style="background: #F1F5F9; font-weight: 700; color: #1E293B;">
+          <span>Operator Classification &amp; Earnings %</span>
+        </div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Operator Type *</label>
+              <select name="operator_type" id="operatorTypeSelect" class="form-control">
+                <option value="Owner Operator" {% if not driver or driver.operator_type == 'Owner Operator' %}selected{% endif %}>Owner Operator</option>
+                <option value="Percentage Operator" {% if driver and driver.operator_type == 'Percentage Operator' %}selected{% endif %}>Percentage Operator</option>
+              </select>
+              <small style="color: #64748B;">Owner Operator or Percentage Operator</small>
+            </div>
+            <div class="form-group" id="operatorPercentageGroup">
+              <label class="form-label">Operator Percentage (%)</label>
+              <input type="number" step="0.01" min="0" max="100" name="operator_percentage" id="operatorPercentageInput" class="form-control" value="{{ driver.operator_percentage if (driver and driver.operator_percentage is not none) else '0.0' }}" placeholder="e.g. 15.0">
+              <small style="color: #64748B;">For Percentage Operator: % deducted from Grand Total / driver earnings</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 2rem; display: flex; gap: 1rem;">
+        <button type="submit" class="btn btn-primary">{{ 'Save Changes' if driver else 'Create Driver' }}</button>
+        <a href="/drivers" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

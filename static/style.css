@@ -1,0 +1,910 @@
+/* ==========================================================================
+   Sara Express LLC - Settlement Management System (TranWare.AI Theme)
+   Ultra-Clean Bright White Theme, Vibrant Royal Blue (#0062FF) & Modern Cards
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap');
+
+:root {
+  /* TranWare.AI Vibrant Royal Blue Palette */
+  --primary-blue: #0062FF;
+  --primary-blue-hover: #0052CC;
+  --primary-blue-gradient: linear-gradient(135deg, #0052CC 0%, #0062FF 60%, #2979FF 100%);
+  --blue-soft-bg: #EBF3FF;
+  --blue-soft-border: #BFDBFE;
+
+  /* Executive Dark Navy Accents */
+  --dark-navy: #0B2545;
+  --dark-navy-soft: #133C55;
+
+  /* Neutral Backgrounds & Canvas (Crisp & Airy) */
+  --bg-main: #F4F7FC;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F8FAFD;
+  --border-color: #E2E8F0;
+  --border-subtle: #EDF2F7;
+  --header-gray: #F8FAFD;
+
+  /* Typography */
+  --text-main: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Functional Status Colors */
+  --success-green: #059669;
+  --success-bg: #E6F9F0;
+  --success-border: #A7F3D0;
+  --success-gradient: linear-gradient(135deg, #059669 0%, #10B981 100%);
+
+  --danger-red: #DC2626;
+  --danger-bg: #FEE2E2;
+  --danger-border: #FECACA;
+
+  --warning-amber: #D97706;
+  --warning-bg: #FEF3C7;
+  --warning-border: #FDE68A;
+
+  /* Soft Ambient Elevation Shadows */
+  --shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 6px 0 rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 12px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.03);
+  --shadow-lg: 0 10px 24px -3px rgba(0, 98, 255, 0.08), 0 4px 8px -4px rgba(15, 23, 42, 0.04);
+  --shadow-blue: 0 4px 14px rgba(0, 98, 255, 0.28);
+  --shadow-green: 0 4px 14px rgba(16, 185, 129, 0.25);
+
+  /* Modern Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 9999px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+/* ==========================================================================
+   TranWare.AI Navigation Bar (Clean White with Royal Blue Accents)
+   ========================================================================== */
+.navbar {
+  background: #FFFFFF;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 1.35rem;
+  box-shadow: 0 2px 12px rgba(0, 50, 150, 0.06);
+  border-bottom: 1px solid #E2E8F0;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  gap: 0.75rem;
+}
+
+.navbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-decoration: none;
+  color: var(--dark-navy);
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.navbar-brand:hover {
+  transform: translateY(-1px);
+}
+
+.navbar-logo {
+  height: 40px;
+  background-color: #FFFFFF;
+  padding: 2px 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #E2E8F0;
+  box-shadow: var(--shadow-xs);
+  object-fit: contain;
+}
+
+.brand-title {
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  color: var(--dark-navy);
+  white-space: nowrap;
+}
+
+.brand-subtitle {
+  font-size: 0.62rem;
+  color: #64748B;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  list-style: none;
+  flex-wrap: nowrap;
+}
+
+.nav-links a {
+  color: #475569;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+
+.nav-links a:hover {
+  color: var(--primary-blue);
+  background-color: var(--blue-soft-bg);
+  transform: translateY(-1px);
+}
+
+/* Active Nav Item - TranWare.AI Vibrant Royal Blue Pill */
+.nav-links a.active {
+  color: #FFFFFF !important;
+  background: var(--primary-blue-gradient);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-blue);
+  font-weight: 700;
+}
+
+/* User Badge in Nav */
+.user-profile-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: 0.35rem;
+  border-left: 1px solid #E2E8F0;
+  padding-left: 0.65rem;
+  flex-shrink: 0;
+}
+
+.user-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--dark-navy);
+  background: #F1F5F9;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid #E2E8F0;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+/* Live Pulse Indicator for Device Storage */
+@keyframes pulseDot {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+  70% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+#device-storage-dot {
+  animation: pulseDot 2.2s infinite ease-in-out;
+}
+
+/* ==========================================================================
+   Container & Layout Structure
+   ========================================================================== */
+.container {
+  max-width: 1380px;
+  margin: 1.35rem auto;
+  padding: 0 1.25rem;
+  flex: 1;
+  width: 100%;
+}
+
+/* Page Header */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.page-title {
+  font-size: 1.65rem;
+  color: var(--dark-navy);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.page-subtitle {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-top: 0.25rem;
+  font-weight: 500;
+}
+
+.action-bar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   Buttons (TranWare.AI Vibrant Royal Blue & Emerald Pill Buttons)
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.58rem 1.25rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: var(--shadow-xs);
+  user-select: none;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+/* Primary Action - Vibrant Royal Blue */
+.btn-primary {
+  background: var(--primary-blue-gradient);
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-blue);
+  border: none;
+}
+
+.btn-primary:hover {
+  box-shadow: 0 6px 18px rgba(0, 98, 255, 0.38);
+  background: linear-gradient(135deg, #0047B3 0%, #0052CC 100%);
+  color: #FFFFFF !important;
+}
+
+/* Secondary Action - Clean Crisp White */
+.btn-secondary {
+  background-color: #FFFFFF;
+  color: var(--dark-navy);
+  border-color: #CBD5E1;
+  box-shadow: var(--shadow-xs);
+}
+
+.btn-secondary:hover {
+  background-color: #F8FAFD;
+  color: var(--primary-blue);
+  border-color: var(--primary-blue);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Success Action - Vibrant Emerald */
+.btn-success {
+  background: var(--success-gradient);
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-green);
+  border: none;
+}
+
+.btn-success:hover {
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+  color: #FFFFFF !important;
+}
+
+/* Danger Action - Crimson */
+.btn-danger {
+  background: var(--danger-red);
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
+  border: none;
+}
+
+.btn-danger:hover {
+  background: #B91C1C;
+  box-shadow: 0 6px 14px rgba(220, 38, 38, 0.35);
+  color: #FFFFFF !important;
+}
+
+.btn-sm {
+  padding: 0.38rem 0.8rem;
+  font-size: 0.8rem;
+  border-radius: var(--radius-sm);
+}
+
+/* ==========================================================================
+   Elevated Cards (TranWare.AI Crisp Pure White with Soft Depth)
+   ========================================================================== */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+  transition: box-shadow 0.2s ease;
+}
+
+.card-header {
+  background: var(--header-gray);
+  padding: 1rem 1.4rem;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.card-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--dark-navy);
+  letter-spacing: -0.01em;
+}
+
+.card-body {
+  padding: 1.4rem;
+}
+
+/* ==========================================================================
+   KPI & Metrics Grid (TranWare.AI Stat Cards - Fit All 6 Symmetrically)
+   ========================================================================== */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.9rem;
+  margin-bottom: 1.5rem;
+}
+
+@media screen and (max-width: 1180px) {
+  .metrics-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.metric-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.15rem;
+  box-shadow: var(--shadow-md);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* Top Accent Line */
+.metric-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  background: var(--primary-blue-gradient);
+}
+
+.metric-card.green::before {
+  background: var(--success-gradient);
+}
+
+.metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--blue-soft-border);
+}
+
+.metric-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metric-value {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--dark-navy);
+  margin-top: 0.35rem;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+/* ==========================================================================
+   Data Tables (Fintech Clean, Alternating Rows & Crisp Typography)
+   ========================================================================== */
+.table-container {
+  overflow-x: auto;
+  width: 100%;
+  border-radius: var(--radius-md);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.84rem;
+  text-align: left;
+}
+
+.data-table th {
+  background-color: var(--header-gray);
+  color: #475569;
+  font-weight: 700;
+  padding: 0.68rem 0.75rem;
+  border-bottom: 2px solid var(--border-color);
+  font-size: 0.73rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.data-table td {
+  padding: 0.68rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  background: #FFFFFF;
+  vertical-align: middle;
+}
+
+.data-table tr:nth-child(even) td {
+  background-color: #FAFCFE;
+}
+
+.data-table tr:hover td {
+  background-color: #EFF6FF !important;
+  transition: background-color 0.15s ease;
+}
+
+.text-right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.text-center {
+  text-align: center;
+}
+
+/* Monetary & Numeric Font Accents */
+.text-right strong {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+}
+
+/* ==========================================================================
+   Pill Status Badges (TranWare.AI Soft Modern Pills)
+   ========================================================================== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  border-radius: var(--radius-pill);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  line-height: 1;
+}
+
+.badge-draft {
+  background-color: var(--warning-bg);
+  color: var(--warning-amber);
+  border: 1px solid var(--warning-border);
+}
+
+.badge-finalized {
+  background-color: var(--blue-soft-bg);
+  color: var(--primary-blue);
+  border: 1px solid var(--blue-soft-border);
+}
+
+.badge-paid {
+  background-color: var(--success-bg);
+  color: var(--success-green);
+  border: 1px solid var(--success-border);
+}
+
+.badge-active {
+  background-color: var(--success-bg);
+  color: var(--success-green);
+  border: 1px solid var(--success-border);
+}
+
+.badge-inactive {
+  background-color: var(--danger-bg);
+  color: var(--danger-red);
+  border: 1px solid var(--danger-border);
+}
+
+/* ==========================================================================
+   Forms & Controls
+   ========================================================================== */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.15rem;
+}
+
+.form-group {
+  margin-bottom: 1.15rem;
+}
+
+.form-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--dark-navy);
+  margin-bottom: 0.35rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.form-control {
+  width: 100%;
+  padding: 0.62rem 0.85rem;
+  font-size: 0.9rem;
+  border: 1px solid #CBD5E1;
+  border-radius: var(--radius-sm);
+  outline: none;
+  background-color: #FFFFFF;
+  color: var(--text-main);
+  transition: all 0.2s ease;
+}
+
+.form-control:focus {
+  border-color: var(--primary-blue);
+  box-shadow: 0 0 0 3px rgba(0, 98, 255, 0.18);
+}
+
+/* Filters bar */
+.filter-bar {
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.35rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================================================
+   Alerts & Notifications
+   ========================================================================== */
+.alert {
+  padding: 0.9rem 1.35rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 1.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.alert-success {
+  background-color: var(--success-bg);
+  color: #065F46;
+  border: 1px solid var(--success-border);
+}
+
+.alert-danger {
+  background-color: var(--danger-bg);
+  color: #991B1B;
+  border: 1px solid var(--danger-border);
+}
+
+/* ==========================================================================
+   Mobile Hamburger Button & Responsive Rules
+   ========================================================================== */
+.mobile-nav-toggle {
+  display: none;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.5rem;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 1000;
+}
+
+.mobile-nav-toggle span {
+  display: block;
+  width: 24px;
+  height: 2.5px;
+  background-color: var(--dark-navy);
+  border-radius: 2px;
+  transition: all 0.3s ease;
+}
+
+@media screen and (max-width: 1120px) {
+  .navbar {
+    padding: 0.75rem 1.25rem;
+    position: relative;
+    flex-wrap: wrap;
+  }
+
+  .navbar-brand {
+    gap: 0.75rem;
+  }
+
+  .brand-title {
+    font-size: 1.1rem;
+  }
+
+  .brand-subtitle {
+    font-size: 0.68rem;
+  }
+
+  .mobile-nav-toggle {
+    display: flex;
+  }
+
+  .nav-links {
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 1rem 0 0.5rem 0;
+    border-top: 1px solid #E2E8F0;
+    margin-top: 0.75rem;
+  }
+
+  .nav-links.open {
+    display: flex;
+  }
+
+  .nav-links a {
+    display: block;
+    padding: 0.65rem 0.9rem;
+    font-size: 0.95rem;
+    border-radius: var(--radius-sm);
+    background-color: #F8FAFD;
+  }
+
+  .user-profile-nav {
+    margin-left: 0;
+    border-left: none;
+    border-top: 1px solid #E2E8F0;
+    padding: 0.75rem 0.5rem 0.25rem 0.5rem;
+    justify-content: space-between;
+    margin-top: 0.5rem;
+  }
+
+  .container {
+    padding: 0 0.85rem;
+    margin: 1.25rem auto;
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.85rem;
+  }
+
+  .page-title {
+    font-size: 1.4rem;
+  }
+
+  .action-bar {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .action-bar .btn,
+  .action-bar a {
+    flex: 1 1 auto;
+    text-align: center;
+    justify-content: center;
+  }
+
+  .metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.85rem;
+  }
+
+  .metric-card {
+    padding: 0.95rem;
+  }
+
+  .metric-value {
+    font-size: 1.45rem;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .table-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    border-radius: var(--radius-sm);
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0.65rem 0.6rem;
+    font-size: 0.82rem;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .navbar-logo {
+    height: 36px;
+  }
+}
+
+/* ==========================================================================
+   PRINTING MEDIA QUERIES (@media print)
+   Strictly Preserved for Pixel-Perfect 8.5x11 US Letter PDF & Paper Output
+   ========================================================================== */
+@media print {
+  body {
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 10pt !important;
+  }
+
+  .navbar,
+  .no-print,
+  .btn,
+  .action-bar,
+  footer {
+    display: none !important;
+  }
+
+  .container {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  .card {
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .card-body {
+    padding: 0 !important;
+  }
+
+  /* Force US Letter portrait page setup */
+  @page {
+    size: 8.5in 11in portrait;
+    margin: 0.4in;
+  }
+
+  .print-page {
+    width: 100%;
+    page-break-after: avoid;
+  }
+
+  .print-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    border-bottom: 2px solid #0B2545 !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 12px !important;
+  }
+
+  .print-logo {
+    height: 60px !important;
+    object-fit: contain !important;
+  }
+
+  .data-table th {
+    background-color: #E2E8F0 !important;
+    color: #0B2545 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .data-table tr {
+    page-break-inside: avoid;
+  }
+
+  .print-grand-total {
+    background-color: #D1FAE5 !important;
+    color: #065F46 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-weight: bold;
+    font-size: 12pt;
+  }
+}
+
+/* Mobile & iPhone PWA Back Button */
+.mobile-nav-controls {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mobile-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #F1F5F9;
+  color: var(--dark-navy);
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 0.38rem 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mobile-back-btn:active {
+  background: #E2E8F0;
+}
+
+@media screen and (max-width: 1120px) {
+  .mobile-nav-controls {
+    display: flex;
+  }
+}
+
+@media all and (display-mode: standalone) {
+  .mobile-nav-controls {
+    display: flex;
+  }
+}
+
+@media print {
+  .mobile-nav-controls, .mobile-back-btn {
+    display: none !important;
+  }
+}

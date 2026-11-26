@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}{{ driver.full_name }} - Settlement History - Sara Express LLC{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ driver.full_name }}</h1>
+    <p class="page-subtitle">Driver ID: {{ driver.driver_code or ('DRV-' ~ driver.id) }} &bull; Tractor: {{ driver.tractor_number or 'Unassigned' }}</p>
+  </div>
+  <div class="action-bar">
+    <a href="/settlements/new?driver_id={{ driver.id }}" class="btn btn-primary">+ New Settlement</a>
+    <a href="/yearly-reports?driver_id={{ driver.id }}" class="btn btn-secondary">Yearly Report</a>
+    <a href="/drivers/{{ driver.id }}/edit" class="btn btn-secondary">Edit Profile</a>
+    <a href="/drivers" class="btn btn-secondary">&larr; Back to Drivers</a>
+  </div>
+</div>
+
+<!-- Driver Profile Overview -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Driver Profile Details</span>
+    {% if driver.is_active %}
+    <span class="badge badge-active">Active</span>
+    {% else %}
+    <span class="badge badge-inactive">Inactive</span>
+    {% endif %}
+  </div>
+  <div class="card-body">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+      <div>
+        <div style="font-size: 0.8rem; color: #64748B;">Address</div>
+        <div style="font-weight: 600;">{{ driver.address or '-' }}</div>
+        <div>{{ driver.city or '' }}{% if driver.city and driver.state %}, {% endif %}{{ driver.state or '' }} {{ driver.zip_code or '' }}</div>
+      </div>
+      <div>
+        <div style="font-size: 0.8rem; color: #64748B;">Contact</div>
+        <div style="font-weight: 600;">{{ driver.phone or '-' }}</div>
+        <div>{{ driver.email or '-' }}</div>
+      </div>
+      <div>
+        <div style="font-size: 0.8rem; color: #64748B;">Contract &amp; Schedule</div>
+        <div>Operator: <strong>{{ driver.operator_type or 'Owner Operator' }}{% if driver.operator_type == 'Percentage Operator' %} ({{ driver.operator_percentage }}%){% endif %}</strong></div>
+        <div>Dispatcher %: <strong>{{ driver.default_percentage }}%</strong></div>
+        <div>Payment Method: <strong>{{ driver.payment_method }}</strong></div>
+        <div>Pay Schedule: <strong>{{ driver.payment_frequency or 'Weekly' }}</strong>{% if driver.recurring_payment_amount and driver.recurring_payment_amount > 0 %} &bull; Base: ${{ "{:,.2f}".format(driver.recurring_payment_amount|float) }}{% endif %}</div>
+      </div>
+      <div>
+        <div style="font-size: 0.8rem; color: #64748B;">Recurring Deductions</div>
+        <div>ELD: <strong>{% if driver.recurring_eld_frequency and driver.recurring_eld_frequency != 'None' and driver.recurring_eld_amount > 0 %}${{ "{:,.2f}".format(driver.recurring_eld_amount|float) }} ({{ driver.recurring_eld_frequency }}){% else %}None{% endif %}</strong></div>
+        <div>IFTA: <strong>{% if driver.recurring_ifta_frequency and driver.recurring_ifta_frequency != 'None' and driver.recurring_ifta_amount > 0 %}${{ "{:,.2f}".format(driver.recurring_ifta_amount|float) }} ({{ driver.recurring_ifta_frequency }}){% else %}None{% endif %}</strong></div>
+        <div>Insurance: <strong>{% if driver.recurring_insurance_frequency and driver.recurring_insurance_frequency != 'None' and driver.recurring_insurance_amount > 0 %}${{ "{:,.2f}".format(driver.recurring_insurance_amount|float) }} ({{ driver.recurring_insurance_frequency }}){% else %}None{% endif %}</strong></div>
+      </div>
+      <div>
+        <div style="font-size: 0.8rem; color: #64748B;">Employment Dates</div>
+        <div>Start Date: <strong>{{ driver.start_date or '-' }}</strong></div>
+        <div>Joined System: {{ driver.created_at }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Driver Settlement Quick Summary Cards -->
+<div class="metrics-grid" style="margin-bottom: 1.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
+  <div class="metric-card" style="background:#FFF; padding:1.25rem; border-radius:8px; border:1px solid #E2E8F0; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+    <div class="metric-label" style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: #64748B;">Lifetime Total Earnings</div>
+    <div class="metric-value" style="color: var(--success-green); font-size: 1.6rem; font-weight: 800; margin-top: 0.35rem;">
+      ${{ "{:,.2f}".format((driver_stats.lifetime_earnings if driver_stats else 0)|float) }}
+    </div>
+    <div style="font-size: 0.75rem; color: #64748B; margin-top: 0.3rem;">Total settled driver income</div>
+  </div>
+  <div class="metric-card" style="background:#FFF; padding:1.25rem; border-radius:8px; border:1px solid #E2E8F0; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+    <div class="metric-label" style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: #64748B;">Settlements Paid</div>
+    <div class="metric-value" style="color: var(--primary-navy); font-size: 1.6rem; font-weight: 800; margin-top: 0.35rem;">
+      {{ driver_stats.paid_count if driver_stats else 0 }} <span style="font-size: 0.9rem; font-weight: 500; color: #64748B;">/ {{ (driver_stats.total_count if driver_stats else settlements|length) }} Total</span>
+    </div>
+    <div style="font-size: 0.75rem; color: #64748B; margin-top: 0.3rem;">
+      {% if driver_stats and driver_stats.draft_count > 0 %}{{ driver_stats.draft_count }} Draft{% endif %}{% if driver_stats and driver_stats.draft_count > 0 and driver_stats.finalized_count > 0 %}, {% endif %}{% if driver_stats and driver_stats.finalized_count > 0 %}{{ driver_stats.finalized_count }} Finalized{% endif %}{% if not driver_stats or (driver_stats.draft_count == 0 and driver_stats.finalized_count == 0) %}All closed{% endif %}
+    </div>
+  </div>
+  <div class="metric-card" style="background:#FFF; padding:1.25rem; border-radius:8px; border:1px solid #E2E8F0; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+    <div class="metric-label" style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: #64748B;">Last Settlement Date</div>
+    <div class="metric-value" style="font-size: 1.35rem; font-weight: 700; color: #1E293B; margin-top: 0.35rem;">
+      {{ driver_stats.last_settlement_date if (driver_stats and driver_stats.last_settlement_date) else 'None yet' }}
+    </div>
+    <div style="font-size: 0.75rem; color: #64748B; margin-top: 0.3rem;">
+      {% if driver_stats and driver_stats.last_settlement_number %}Settlement #{{ driver_stats.last_settlement_number }}{% else %}&mdash;{% endif %}
+    </div>
+  </div>
+  <div class="metric-card" style="background:#FFF; padding:1.25rem; border-radius:8px; border:1px solid #E2E8F0; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+    <div class="metric-label" style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: #64748B;">Operator Classification</div>
+    <div class="metric-value" style="font-size: 1.2rem; font-weight: 700; color: {% if driver.operator_type == 'Percentage Operator' %}#1E40AF{% else %}var(--primary-navy){% endif %}; margin-top: 0.35rem;">
+      {{ driver.operator_type or 'Owner Operator' }}
+    </div>
+    <div style="font-size: 0.75rem; color: #64748B; margin-top: 0.3rem;">
+      {% if driver.operator_type == 'Percentage Operator' %}Share Rate: <strong>{{ driver.operator_percentage }}%</strong>{% else %}Load Rate: <strong>{{ driver.default_percentage }}%</strong>{% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Settlement History Table -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Settlement History ({{ settlements|length }})</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Settlement #</th>
+            <th>Period</th>
+            <th>Date</th>
+            <th class="text-right">Loads</th>
+            <th class="text-right">Miles</th>
+            <th class="text-right">Gross Freight</th>
+            <th class="text-right">Driver Earnings</th>
+            <th class="text-right">Deductions</th>
+            <th class="text-right">Net Settlement</th>
+            <th class="text-center">Status</th>
+            <th class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if settlements %}
+            {% for s in settlements %}
+            <tr>
+              <td><strong><a href="/settlements/{{ s.id }}" style="color: var(--primary-navy); text-decoration: none;">{{ s.settlement_number }}</a></strong></td>
+              <td>{{ s.period_start_date }} to {{ s.period_end_date }}</td>
+              <td>{{ s.settlement_date }}</td>
+              <td class="text-right">{{ s.total_loads }}</td>
+              <td class="text-right">{{ "{:,}".format(s.total_miles|int) }}</td>
+              <td class="text-right">${{ "{:,.2f}".format(s.gross_freight|float) }}</td>
+              <td class="text-right">${{ "{:,.2f}".format(s.gross_driver_earnings|float) }}</td>
+              <td class="text-right">${{ "{:,.2f}".format(s.total_deductions|float) }}</td>
+              <td class="text-right"><strong>${{ "{:,.2f}".format(s.net_settlement|float) }}</strong></td>
+              <td class="text-center">
+                <span class="badge badge-{{ s.status|lower }}">{{ s.status }}</span>
+              </td>
+              <td class="text-center" style="white-space: nowrap;">
+                <a href="/settlements/{{ s.id }}" class="btn btn-secondary btn-sm">View</a>
+                {% if s.status != 'Draft' %}
+                <a href="/settlements/{{ s.id }}/print" target="_blank" class="btn btn-secondary btn-sm">Print</a>
+                <a href="/settlements/{{ s.id }}/pdf" class="btn btn-secondary btn-sm">PDF</a>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="11" class="text-center" style="padding: 2rem; color: #64748B;">
+                No settlements on file for this driver yet. Click <strong>+ New Settlement</strong> to create one.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

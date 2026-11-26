@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Sara Express LLC - Driver Settlements{% endblock %}</title>
+    <!-- Modern Typography Fonts (Google Fonts) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/static/style.css?v=tranware_fit_2026">
+  
+  <!-- OpenGraph & Social Media Link Previews (WhatsApp, iMessage, Facebook) -->
+  <meta property="og:title" content="Sara Express LLC - Driver Settlements">
+  <meta property="og:description" content="Sara Express LLC Driver Settlement Management System">
+  <meta property="og:image" content="https://sara-express-app.onrender.com/static/icon-512.png">
+  <meta property="og:type" content="website">
+
+  <!-- PWA & Chrome App Support -->
+  <link rel="manifest" href="/static/manifest.json?v=2">
+  <meta name="theme-color" content="#0B2545">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sara Express LLC">
+  <link rel="apple-touch-icon" href="/static/icon-192.png?v=2">
+  <link rel="apple-touch-icon-precomposed" href="/static/icon-192.png?v=2">
+  <link rel="icon" type="image/png" href="/static/icon-192.png?v=2">
+  
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div id="global-offline-banner" style="display: none; background: #FEF3C7; border-bottom: 1px solid #FDE68A; color: #92400E; padding: 0.55rem 1rem; align-items: center; justify-content: center; gap: 0.75rem; font-size: 0.85rem; font-weight: 600; flex-wrap: wrap;">
+    <span>📵 You are offline. Open the iPhone Offline Workspace to view records &amp; create draft settlements.</span>
+    <a href="/static/offline_app.html" style="background: #0F172A; color: #FFFFFF; padding: 0.3rem 0.75rem; border-radius: 6px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">Open Offline Mode</a>
+  </div>
+
+  <!-- Main Navigation -->
+  <nav class="navbar">
+    <a href="/" class="navbar-brand">
+      <img src="/static/logo.png" alt="Sara Express LLC Logo" class="navbar-logo" onerror="this.style.display='none'">
+      <div>
+        <div class="brand-title">Sara Express LLC</div>
+        <div class="brand-subtitle">DRIVER SETTLEMENT MANAGEMENT</div>
+      </div>
+    </a>
+
+    <!-- Mobile Back & Hamburger Toggle Controls -->
+    <div class="mobile-nav-controls no-print">
+      <button type="button" class="mobile-back-btn" id="mobile-back-btn" onclick="goBackSmart()" aria-label="Go Back" style="display: none;">
+        &larr; Back
+      </button>
+      <button class="mobile-nav-toggle" id="mobile-nav-toggle" aria-label="Toggle navigation menu" onclick="toggleMobileNav()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+
+    <ul class="nav-links" id="nav-links">
+      <li><a href="/" class="{% if active_tab == 'dashboard' %}active{% endif %}">Dashboard</a></li>
+      <li><a href="/drafts-1099" class="{% if active_tab == 'drafts_1099' %}active{% endif %}">📄 1099 Drafts</a></li>
+      <li><a href="/drivers" class="{% if active_tab == 'drivers' %}active{% endif %}">Drivers</a></li>
+      <li><a href="/settlements" class="{% if active_tab == 'settlements' %}active{% endif %}">Settlements</a></li>
+      <li><a href="/yearly-reports" class="{% if active_tab == 'yearly' %}active{% endif %}">Yearly Reports</a></li>
+      <li><a href="/drafts-1099/export-excel" style="color: #059669; font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem;">📗 Excel</a></li>
+      <li><a href="/settings" class="{% if active_tab == 'settings' %}active{% endif %}">Settings</a></li>
+      
+      <!-- Chrome PWA Install Button -->
+      <!-- Instant Device Storage Button -->
+      <li>
+        <button id="device-storage-btn" onclick="openDeviceStorageModal()" class="btn btn-sm" style="background: #ECFDF5; color: #059669; border: 1.5px solid #A7F3D0; font-weight: 700; padding: 0.3rem 0.65rem; border-radius: 20px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; white-space: nowrap;">
+          <span id="device-storage-dot" style="display:inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10B981;"></span>
+          <span id="device-storage-text">Saved to Device</span>
+        </button>
+      </li>
+
+      <li id="pwa-install-container" style="display: none;">
+        <button id="pwa-install-btn" class="btn btn-sm" style="background: #10B981; color: white; border: none; font-weight: 700; padding: 0.32rem 0.65rem; border-radius: 6px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer; white-space: nowrap;">
+          📥 Install App
+        </button>
+      </li>
+
+      {% if current_user %}
+      <li class="user-profile-nav">
+        <span class="user-badge">{{ current_user.username }} ({{ current_user.role|upper }})</span>
+        <a href="/logout" class="btn btn-secondary btn-sm" style="padding: 0.28rem 0.6rem; font-size: 0.76rem; color: #0B2545; white-space: nowrap;">Logout</a>
+      </li>
+      {% endif %}
+    </ul>
+  </nav>
+
+  <!-- Content Container -->
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="no-print" style="text-align: center; padding: 1.5rem; color: #64748B; font-size: 0.8rem; border-top: 1px solid #E2E8F0; margin-top: 2rem;">
+    &copy; 2026 Sara Express LLC &bull; Company Street Address, City, State ZIP &bull; Settlement Management System
+  </footer>
+
+  <script>
+    // Smart Back button for iPhone/Mobile PWA (hides browser toolbar in standalone mode)
+    function goBackSmart() {
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.href = '/';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const backBtn = document.getElementById('mobile-back-btn');
+      if (backBtn && window.location.pathname !== '/') {
+        backBtn.style.display = 'inline-flex';
+      }
+    });
+
+    // Mobile navigation toggle
+    function toggleMobileNav() {
+      const navLinks = document.getElementById('nav-links');
+      const toggleBtn = document.getElementById('mobile-nav-toggle');
+      if (navLinks) {
+        navLinks.classList.toggle('open');
+      }
+      if (toggleBtn) {
+        toggleBtn.classList.toggle('active');
+      }
+    }
+
+    // Service Worker Registration with Automatic Update Sync
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/static/sw.js').then(reg => {
+          reg.update();
+        }).catch(err => {
+          console.log('ServiceWorker registration optional error:', err);
+        });
+      });
+    }
+
+    // Chrome PWA Install Handler
+    let deferredPrompt;
+    const installContainer = document.getElementById('pwa-install-container');
+    const installBtn = document.getElementById('pwa-install-btn');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (installContainer) installContainer.style.display = 'block';
+    });
+
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) {
+          alert('To install in Chrome:\nClick the 3 dots (⋮) in the top right corner of Chrome -> "Save and share" -> "Install Sara Express LLC Settlements".');
+          return;
+        }
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          installContainer.style.display = 'none';
+        }
+        deferredPrompt = null;
+      });
+    }
+
+    window.addEventListener('appinstalled', () => {
+      if (installContainer) installContainer.style.display = 'none';
+    });
+  </script>
+
+  <!-- Device Storage / Phone Backup Modal -->
+  <div id="device-storage-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: #FFFFFF; border-radius: 12px; width: 100%; max-width: 500px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); overflow: hidden; font-family: inherit;">
+      <div style="background: #0B2545; color: #FFFFFF; padding: 1.25rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 0.6rem;">
+          <span style="font-size: 1.4rem;">📱</span>
+          <div>
+            <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700;">Phone / Device Local Storage</h3>
+            <p style="margin: 0; font-size: 0.8rem; opacity: 0.85;">Offline-Ready Safari &amp; Chrome IndexedDB</p>
+          </div>
+        </div>
+        <button onclick="closeDeviceStorageModal()" style="background: transparent; border: none; color: #FFFFFF; font-size: 1.4rem; cursor: pointer; line-height: 1;">&times;</button>
+      </div>
+
+      <div style="padding: 1.5rem;">
+        <div style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 8px; padding: 1rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem;">
+          <span style="font-size: 1.5rem;">🟢</span>
+          <div>
+            <div style="font-weight: 700; color: #065F46; font-size: 0.95rem;">Active &amp; Saved on Device</div>
+            <div style="color: #047857; font-size: 0.8rem;">Your complete company records are securely stored directly in your phone's browser storage.</div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1.25rem; text-align: center;">
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 1.3rem; font-weight: 800; color: #0B2545;" id="modal-stat-drivers">-</div>
+            <div style="font-size: 0.75rem; color: #64748B; font-weight: 600;">Drivers Stored</div>
+          </div>
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 1.3rem; font-weight: 800; color: #0B2545;" id="modal-stat-settlements">-</div>
+            <div style="font-size: 0.75rem; color: #64748B; font-weight: 600;">Settlements</div>
+          </div>
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 0.75rem;">
+            <div style="font-size: 1.3rem; font-weight: 800; color: #0B2545;" id="modal-stat-payments">-</div>
+            <div style="font-size: 0.75rem; color: #64748B; font-weight: 600;">1099 Payments</div>
+          </div>
+        </div>
+
+        <div style="font-size: 0.8rem; color: #64748B; margin-bottom: 1.25rem; text-align: center;">
+          Last Synced to Phone: <strong id="modal-stat-time" style="color: #0B2545;">Just now</strong>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+          <a href="/static/offline_app.html" class="btn btn-primary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.65rem; background: #0F172A; border-color: #0F172A; text-decoration: none;">
+            <span>📵</span> Open Offline Mode Workspace
+          </a>
+
+          <button id="modal-sync-queue-btn" onclick="syncOfflineQueue(false)" class="btn btn-primary" style="width: 100%; display: none; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.65rem; background: #D97706; border-color: #D97706;">
+            <span>⬆️</span> Sync Offline Drafts to Server
+          </button>
+
+          <button onclick="syncDataToDevice(false)" class="btn btn-primary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.65rem;">
+            <span>🔄</span> Save / Sync to Device Now
+          </button>
+          
+          <button onclick="downloadDeviceBackupJson()" class="btn btn-secondary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.65rem; border-color: #0B2545; color: #0B2545;">
+            <span>📥</span> Download Backup File (.json) to Phone
+          </button>
+
+          <label class="btn btn-secondary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.65rem; border-color: #94A3B8; color: #475569; cursor: pointer; margin: 0;">
+            <span>📤</span> Restore from Device Backup (.json)
+            <input type="file" accept=".json" onchange="handleDeviceRestoreFile(event)" style="display: none;">
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-App PDF Preview Modal (provides Close button on iPhone PWA) -->
+  <div id="pdf-preview-modal" class="no-print" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.88); z-index: 10050; flex-direction: column;">
+    <div style="background: #0B2545; color: #FFFFFF; padding: 0.75rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 0.6rem; min-width: 0;">
+        <button type="button" onclick="closePdfPreviewModal()" style="background: #EF4444; color: #FFFFFF; border: none; border-radius: 8px; padding: 0.45rem 0.9rem; font-size: 0.9rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
+          &times; Close
+        </button>
+        <span id="pdf-preview-title" style="font-weight: 700; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">PDF Document</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.45rem;">
+        <a id="pdf-preview-download" href="#" download data-direct-download="1" style="background: #10B981; color: #FFFFFF; text-decoration: none; border-radius: 8px; padding: 0.42rem 0.8rem; font-size: 0.82rem; font-weight: 700; white-space: nowrap;">
+          📥 Save / Download
+        </a>
+        <button type="button" onclick="shareCurrentPreviewPdf()" style="background: #3B82F6; color: #FFFFFF; border: none; border-radius: 8px; padding: 0.42rem 0.8rem; font-size: 0.82rem; font-weight: 700; cursor: pointer; white-space: nowrap;">
+          📤 Share
+        </button>
+      </div>
+    </div>
+    <div style="flex: 1; background: #1E293B; position: relative; overflow: hidden;">
+      <iframe id="pdf-preview-frame" src="" style="width: 100%; height: 100%; border: none; background: #FFFFFF;"></iframe>
+    </div>
+  </div>
+
+  <script src="/static/offline_storage.js"></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

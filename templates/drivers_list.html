@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Drivers - Sara Express LLC Settlements{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Driver Management</h1>
+    <p class="page-subtitle">Manage company drivers, percentage rates, payment methods, and profiles</p>
+  </div>
+  <div class="action-bar">
+    <a href="/drivers/new" class="btn btn-primary">+ Add Driver</a>
+  </div>
+</div>
+
+<!-- Search & Filters -->
+<form method="GET" action="/drivers" class="filter-bar">
+  <div class="form-group" style="margin-bottom: 0; min-width: 250px;">
+    <label class="form-label">Search Driver (Name, ID, Phone, Tractor)</label>
+    <input type="text" name="q" value="{{ query or '' }}" class="form-control" placeholder="Search...">
+  </div>
+  <div class="form-group" style="margin-bottom: 0; width: 150px;">
+    <label class="form-label">Status</label>
+    <select name="status" class="form-control" onchange="this.form.submit()">
+      <option value="">All Drivers</option>
+      <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
+      <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive Only</option>
+    </select>
+  </div>
+  <button type="submit" class="btn btn-secondary">Filter</button>
+  <a href="/drivers" class="btn btn-secondary">Reset</a>
+</form>
+
+<!-- Drivers List -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">All Drivers ({{ drivers|length }})</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Driver ID</th>
+            <th>Full Name</th>
+            <th>Phone</th>
+            <th>Email</th>
+            <th>Tractor #</th>
+            <th>Default %</th>
+            <th>Payment Method</th>
+            <th>Start Date</th>
+            <th class="text-center">Status</th>
+            <th class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if drivers %}
+            {% for d in drivers %}
+            <tr>
+              <td><strong>{{ d.driver_code or ('DRV-' ~ d.id) }}</strong></td>
+              <td>
+                <strong><a href="/drivers/{{ d.id }}" style="color: var(--primary-navy); text-decoration: none;">{{ d.full_name }}</a></strong>
+                {% if d.operator_type == 'Percentage Operator' %}
+                <br><span class="badge" style="background:#EFF6FF; color:#1E40AF; font-size:0.72rem; padding: 2px 6px;">% Operator ({{ d.operator_percentage }}%)</span>
+                {% endif %}
+              </td>
+              <td>{{ d.phone or '-' }}</td>
+              <td>{{ d.email or '-' }}</td>
+              <td>{{ d.tractor_number or '-' }}</td>
+              <td>{{ d.default_percentage }}%</td>
+              <td>{{ d.payment_method }}</td>
+              <td>{{ d.start_date or '-' }}</td>
+              <td class="text-center">
+                {% if d.is_active %}
+                <span class="badge badge-active">Active</span>
+                {% else %}
+                <span class="badge badge-inactive">Inactive</span>
+                {% endif %}
+              </td>
+              <td class="text-center" style="white-space: nowrap;">
+                <a href="/drivers/{{ d.id }}" class="btn btn-secondary btn-sm">View / History</a>
+                <a href="/drivers/{{ d.id }}/edit" class="btn btn-secondary btn-sm">Edit</a>
+                {% if d.is_active %}
+                <form action="/drivers/{{ d.id }}/toggle-status" method="POST" style="display:inline;" onsubmit="return confirm('Deactivate this driver? Their financial history will be preserved.');">
+                  <button type="submit" class="btn btn-danger btn-sm">Deactivate</button>
+                </form>
+                {% else %}
+                <form action="/drivers/{{ d.id }}/toggle-status" method="POST" style="display:inline;">
+                  <button type="submit" class="btn btn-success btn-sm">Activate</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="10" class="text-center" style="padding: 2rem; color: #64748B;">
+                No drivers found. Click <strong>+ Add Driver</strong> to create one.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

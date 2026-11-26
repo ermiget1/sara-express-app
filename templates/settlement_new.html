@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}New Settlement - Sara Express LLC{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Create Weekly Settlement</h1>
+    <p class="page-subtitle">Select driver and specify settlement period details</p>
+  </div>
+  <div class="action-bar">
+    <a href="/settlements" class="btn btn-secondary">&larr; Back to Settlements</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Settlement Setup</span>
+  </div>
+  <div class="card-body">
+    <form method="POST" action="/settlements/new" id="settlementInitForm">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Driver *</label>
+          <select name="driver_id" id="driverSelect" class="form-control" required onchange="updateDriverProfile()">
+            <option value="">-- Select Driver --</option>
+            {% for d in drivers %}
+            <option value="{{ d.id }}" 
+              data-address="{{ d.address or '' }}"
+              data-city="{{ d.city or '' }}"
+              data-state="{{ d.state or '' }}"
+              data-zip="{{ d.zip_code or '' }}"
+              data-tractor="{{ d.tractor_number or '' }}"
+              data-percentage="{{ d.default_percentage }}"
+              data-payment="{{ d.payment_method }}"
+              data-pay-freq="{{ d.payment_frequency or 'Weekly' }}"
+              data-pay-amt="{{ d.recurring_payment_amount or '0.00' }}"
+              data-eld-freq="{{ d.recurring_eld_frequency or 'None' }}"
+              data-eld-amt="{{ d.recurring_eld_amount or '0.00' }}"
+              data-ifta-freq="{{ d.recurring_ifta_frequency or 'None' }}"
+              data-ifta-amt="{{ d.recurring_ifta_amount or '0.00' }}"
+              data-ins-freq="{{ d.recurring_insurance_frequency or 'None' }}"
+              data-ins-amt="{{ d.recurring_insurance_amount or '0.00' }}"
+              data-operator-type="{{ d.operator_type or 'Owner Operator' }}"
+              data-operator-percentage="{{ d.operator_percentage or 0.0 }}"
+              {% if preselected_driver_id == d.id %}selected{% endif %}>
+              {{ d.full_name }} ({{ d.driver_code or ('DRV-' ~ d.id) }}) - {{ d.operator_type or 'Owner Operator' }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Settlement Number *</label>
+          <input type="text" name="settlement_number" class="form-control" value="{{ suggested_settlement_number }}" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Payment Method *</label>
+          <select name="payment_method" id="paymentMethod" class="form-control" required>
+            <option value="ACH">Direct Deposit (ACH)</option>
+            <option value="Check">Check</option>
+            <option value="Wire">Wire Transfer</option>
+            <option value="Zelle">Zelle</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Settlement Date *</label>
+          <input type="date" name="settlement_date" class="form-control" value="{{ today_str }}" required>
+        </div>
+      </div>
+
+      <!-- Dynamic Driver Recurring Deductions & Payment Banner -->
+      <div id="driverRecurringBanner" style="margin-top: 1.25rem; padding: 0.85rem 1.2rem; border-radius: 6px; background: #F8FAFC; border: 1px solid #CBD5E1; display: none;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+          <div>
+            <span style="font-weight: 700; color: var(--primary-navy); display: inline-flex; align-items: center; gap: 0.35rem;">
+              ⚙️ Driver Profile Schedule:
+            </span>
+            <div id="recurringDeductionSummary" style="font-size: 0.88rem; color: #334155; margin-top: 0.35rem;"></div>
+          </div>
+          <div>
+            <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.88rem; color: #1E293B; cursor: pointer; background: #FFFFFF; padding: 0.4rem 0.75rem; border-radius: 4px; border: 1px solid #CBD5E1;">
+              <input type="checkbox" name="apply_driver_deductions" id="applyDriverDeductions" value="1" checked>
+              Auto-insert configured driver deductions
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Period Start Date *</label>
+          <input type="date" name="period_start_date" class="form-control" value="{{ period_start }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Period End Date *</label>
+          <input type="date" name="period_end_date" class="form-control" value="{{ period_end }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tractor Number</label>
+          <input type="text" name="tractor_number" id="tractorNumber" class="form-control" placeholder="Loaded from driver...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Settlement Percentage (%) *</label>
+          <input type="number" step="0.01" min="0" max="100" name="settlement_percentage" id="settlementPct" class="form-control" value="88.0" required>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group" style="grid-column: span 2;">
+          <label class="form-label">Driver Address (Override if needed)</label>
+          <input type="text" name="driver_address" id="driverAddress" class="form-control" placeholder="Loaded from driver...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">City</label>
+          <input type="text" name="driver_city" id="driverCity" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">State</label>
+          <input type="text" name="driver_state" id="driverState" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">ZIP Code</label>
+          <input type="text" name="driver_zip" id="driverZip" class="form-control">
+        </div>
+      </div>
+
+      <div id="operatorBanner" style="display:none; margin-top: 1rem; padding: 0.75rem 1rem; background: #EFF6FF; border: 1px solid #93C5FD; border-radius: 6px; color: #1E40AF;">
+        <span style="font-weight: 700;">Percentage Operator:</span>
+        <span id="operatorBannerText"></span>
+        <input type="hidden" name="operator_type" id="new_settle_operator_type" value="Owner Operator">
+        <input type="hidden" name="operator_percentage" id="new_settle_operator_percentage" value="0.0">
+      </div>
+
+      <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+        <button type="submit" class="btn btn-primary">Create Draft &amp; Enter Loads &rarr;</button>
+        <a href="/settlements" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function updateDriverProfile() {
+  const sel = document.getElementById('driverSelect');
+  const opt = sel.options[sel.selectedIndex];
+  const banner = document.getElementById('driverRecurringBanner');
+  const opBanner = document.getElementById('operatorBanner');
+  const opBannerText = document.getElementById('operatorBannerText');
+  if (!opt || !opt.value) {
+    if (banner) banner.style.display = 'none';
+    if (opBanner) opBanner.style.display = 'none';
+    return;
+  }
+
+  document.getElementById('driverAddress').value = opt.getAttribute('data-address') || '';
+  document.getElementById('driverCity').value = opt.getAttribute('data-city') || '';
+  document.getElementById('driverState').value = opt.getAttribute('data-state') || '';
+  document.getElementById('driverZip').value = opt.getAttribute('data-zip') || '';
+  document.getElementById('tractorNumber').value = opt.getAttribute('data-tractor') || '';
+  document.getElementById('settlementPct').value = opt.getAttribute('data-percentage') || '88.0';
+  document.getElementById('paymentMethod').value = opt.getAttribute('data-payment') || 'ACH';
+
+  // Percentage Operator banner & rate handling
+  const opType = opt.getAttribute('data-operator-type') || 'Owner Operator';
+  const opPct = parseFloat(opt.getAttribute('data-operator-percentage')) || 0;
+  const hiddenOpType = document.getElementById('new_settle_operator_type');
+  const hiddenOpPct = document.getElementById('new_settle_operator_percentage');
+  if (hiddenOpType) hiddenOpType.value = opType;
+  if (hiddenOpPct) hiddenOpPct.value = opPct;
+  if (opType === 'Percentage Operator') {
+    document.getElementById('settlementPct').value = '100.0';
+    if (opBannerText) opBannerText.textContent = ' Percentage Operator (' + opPct + '%): Load earnings are 100% of Gross Freight. The final GRAND TOTAL driver earning is calculated as: (Total Load Earnings − Total Deductions) × ' + opPct + '%.';
+    if (opBanner) opBanner.style.display = 'block';
+  } else {
+    if (opBanner) opBanner.style.display = 'none';
+  }
+
+  // Recurring deductions & schedule summary
+  const summary = document.getElementById('recurringDeductionSummary');
+  const eldFreq = opt.getAttribute('data-eld-freq') || 'None';
+  const eldAmt = parseFloat(opt.getAttribute('data-eld-amt') || '0');
+  const iftaFreq = opt.getAttribute('data-ifta-freq') || 'None';
+  const iftaAmt = parseFloat(opt.getAttribute('data-ifta-amt') || '0');
+  const insFreq = opt.getAttribute('data-ins-freq') || 'None';
+  const insAmt = parseFloat(opt.getAttribute('data-ins-amt') || '0');
+  const payFreq = opt.getAttribute('data-pay-freq') || 'Weekly';
+  const payAmt = parseFloat(opt.getAttribute('data-pay-amt') || '0');
+
+  const parts = [];
+  if (eldFreq !== 'None' && eldAmt > 0) parts.push(`ELD: $${eldAmt.toFixed(2)} (${eldFreq})`);
+  if (iftaFreq !== 'None' && iftaAmt > 0) parts.push(`IFTA: $${iftaAmt.toFixed(2)} (${iftaFreq})`);
+  if (insFreq !== 'None' && insAmt > 0) parts.push(`Insurance: $${insAmt.toFixed(2)} (${insFreq})`);
+
+  let html = `<span style="display:inline-block; margin-right: 1.25rem;"><strong>Payment Frequency:</strong> ${payFreq}${payAmt > 0 ? ` &bull; Base: $${payAmt.toFixed(2)}` : ''}</span>`;
+  if (parts.length > 0) {
+    html += `<span><strong>Configured Deductions:</strong> <span style="color: #059669; font-weight: 600;">${parts.join(' &bull; ')}</span></span>`;
+  } else {
+    html += `<span><strong>Configured Deductions:</strong> <em style="color: #64748B;">None configured (no deductions will be auto-inserted)</em></span>`;
+  }
+  summary.innerHTML = html;
+  if (banner) banner.style.display = 'block';
+}
+window.onload = function() {
+  if (document.getElementById('driverSelect').value) {
+    updateDriverProfile();
+  }
+};
+</script>
+{% endblock %}

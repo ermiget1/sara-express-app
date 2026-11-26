@@ -1,0 +1,695 @@
+{% extends "base.html" %}
+{% block title %}Settlement {{ settlement.settlement_number }} - Sara Express LLC{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Settlement #{{ settlement.settlement_number }}</h1>
+    <p class="page-subtitle">
+      Driver: <strong>{{ settlement.driver_name }}</strong> &bull; 
+      Status: <span class="badge badge-{{ settlement.status|lower }}">{{ settlement.status }}</span>
+    </p>
+  </div>
+  <div class="action-bar" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    {% if settlement.status == 'Draft' %}
+      <form action="/settlements/{{ settlement.id }}/finalize" method="POST" onsubmit="return confirm('Finalize this settlement? Financial calculations will be locked.');" style="display:inline;">
+        <button type="submit" class="btn btn-primary">Finalize</button>
+      </form>
+      <button type="button" class="btn btn-secondary" onclick="document.getElementById('editSettlementModal').style.display='flex'">Edit Info</button>
+      <form action="/settlements/{{ settlement.id }}/delete" method="POST" onsubmit="return confirm('Permanently delete this draft settlement?');" style="display:inline;">
+        <button type="submit" class="btn btn-danger btn-sm" style="padding: 0.45rem 0.75rem;">Delete</button>
+      </form>
+    {% elif settlement.status == 'Finalized' %}
+      <a href="/settlements/{{ settlement.id }}/print" target="_blank" class="btn btn-primary">Print Settlement</a>
+      <a href="/settlements/{{ settlement.id }}/pdf" class="btn btn-secondary">Download PDF</a>
+      <button type="button" onclick="emailSettlementViaDevice(this)" class="btn btn-secondary" style="background: #0B2545; color: white; display: inline-flex; align-items: center; gap: 0.35rem;" title="Attach PDF, Header & Text in Device Email App">
+          📧 Email to Driver
+        </button>
+      <button type="button" class="btn btn-success" onclick="document.getElementById('payModal').style.display='flex'">Mark Paid</button>
+      <form action="/settlements/{{ settlement.id }}/reopen" method="POST" onsubmit="return confirm('Unlock this settlement back to Draft? An audit log entry will be created.');" style="display:inline;">
+        <button type="submit" class="btn btn-secondary btn-sm" style="color: var(--warning-yellow);">Reopen (Admin)</button>
+      </form>
+    {% elif settlement.status == 'Paid' %}
+      <a href="/settlements/{{ settlement.id }}/print" target="_blank" class="btn btn-primary">Print Settlement</a>
+      <a href="/settlements/{{ settlement.id }}/pdf" class="btn btn-secondary">Download PDF</a>
+      <button type="button" onclick="emailSettlementViaDevice(this)" class="btn btn-secondary" style="background: #0B2545; color: white; display: inline-flex; align-items: center; gap: 0.35rem;" title="Attach PDF, Header & Text in Device Email App">
+          📧 Email to Driver
+        </button>
+      <span class="badge badge-paid" style="align-self: center; font-size: 0.9rem;">Paid on {{ settlement.payment_date or '-' }} ({{ settlement.payment_reference or 'Ref N/A' }})</span>
+      <form action="/settlements/{{ settlement.id }}/reopen" method="POST" onsubmit="return confirm('CAUTION: Reopening a Paid settlement requires audit tracking. Proceed?');" style="display:inline;">
+        <button type="submit" class="btn btn-secondary btn-sm" style="color: var(--danger-red);">Authorized Edit (Audit)</button>
+      </form>
+    {% endif %}
+    <a href="/settlements" class="btn btn-secondary">&larr; All Settlements</a>
+  </div>
+</div>
+
+{% if alert_msg %}
+<div class="alert alert-success">{{ alert_msg }}</div>
+{% endif %}
+{% if error_msg %}
+<div class="alert alert-danger">{{ error_msg }}</div>
+{% endif %}
+
+<!-- Header & Details (Matching Sara Express LLC template) -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Settlement Information</span>
+    <span>Rate: <strong>{{ settlement.settlement_percentage }}%</strong></span>
+  </div>
+  <div class="card-body">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;">
+      <div>
+        <div style="font-size: 0.8rem; font-weight: 700; color: var(--primary-navy); margin-bottom: 0.3rem;">{{ (settlement.operator_type or 'Owner Operator')|upper }}</div>
+        <div style="font-size: 1.05rem; font-weight: 700;">{{ settlement.driver_name }}</div>
+        <div>{{ settlement.driver_address or '-' }}</div>
+        <div>{{ settlement.driver_city or '' }}{% if settlement.driver_city and settlement.driver_state %}, {% endif %}{{ settlement.driver_state or '' }} {{ settlement.driver_zip or '' }}</div>
+        <div>Tractor #: <strong>{{ settlement.tractor_number or '-' }}</strong></div>
+      </div>
+      <div>
+        <div style="font-size: 0.8rem; font-weight: 700; color: var(--primary-navy); margin-bottom: 0.3rem;">SETTLEMENT DETAILS</div>
+        <div>Settlement #: <strong>{{ settlement.settlement_number }}</strong></div>
+        <div>Period: <strong>{{ settlement.period_start_date }}</strong> to <strong>{{ settlement.period_end_date }}</strong></div>
+        <div>Settlement Date: <strong>{{ settlement.settlement_date }}</strong></div>
+        <div>Payment Method: <strong>{{ settlement.payment_method }}</strong></div>
+      </div>
+      <div>
+        <div style="font-size: 0.8rem; font-weight: 700; color: var(--primary-navy); margin-bottom: 0.3rem;">COMPANY / ISSUER</div>
+        <div style="font-weight: 700;">Sara Express LLC</div>
+        <div>Company Street Address</div>
+        <div>City, State ZIP</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Loads Table -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Loads / Shipments ({{ loads|length }})</span>
+    {% if settlement.status == 'Draft' %}
+    <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('addLoadModal').style.display='flex'">+ Add Load</button>
+    {% endif %}
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Load #</th>
+            <th>Origin</th>
+            <th>Destination</th>
+            <th class="text-right">Miles</th>
+            <th>Tractor</th>
+            <th>Ship Date</th>
+            <th class="text-right">Gross Freight</th>
+            <th class="text-right">Driver %</th>
+            <th class="text-right">Driver Earnings</th>
+            {% if settlement.status == 'Draft' %}
+            <th class="text-center">Action</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% if loads %}
+            {% for l in loads %}
+            <tr>
+              <td><strong>{{ l.load_number }}</strong></td>
+              <td>{{ l.origin or '-' }}</td>
+              <td>{{ l.destination or '-' }}</td>
+              <td class="text-right">{{ "{:,}".format(l.miles|int) }}</td>
+              <td>{{ l.tractor or '-' }}</td>
+              <td>{{ l.ship_date or '-' }}</td>
+              <td class="text-right">${{ "{:,.2f}".format(l.gross_freight|float) }}</td>
+              <td class="text-right">{{ l.driver_percentage }}%</td>
+              <td class="text-right"><strong>${{ "{:,.2f}".format(l.driver_earnings|float) }}</strong></td>
+              {% if settlement.status == 'Draft' %}
+              <td class="text-center" style="white-space: nowrap;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openEditLoadModal('{{ l.id }}', '{{ l.load_number }}', '{{ l.origin or '' }}', '{{ l.destination or '' }}', '{{ l.miles }}', '{{ l.tractor or '' }}', '{{ l.ship_date or '' }}', '{{ l.gross_freight }}', '{{ l.driver_percentage }}')" style="padding: 0.15rem 0.45rem; font-size: 0.75rem; margin-right: 4px;">Edit</button>
+                <form action="/settlements/{{ settlement.id }}/loads/{{ l.id }}/delete" method="POST" style="display:inline;" onsubmit="return confirm('Remove load {{ l.load_number }}?');">
+                  <button type="submit" class="btn btn-danger btn-sm" style="padding: 0.15rem 0.4rem; font-size: 0.75rem;">Delete</button>
+                </form>
+              </td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+            <!-- Total Load Earnings Row -->
+            <tr style="background-color: var(--header-gray); font-weight: 700;">
+              <td colspan="3">Total Load Earnings</td>
+              <td class="text-right">{{ "{:,}".format(settlement.total_miles|int) }}</td>
+              <td colspan="2"></td>
+              <td class="text-right">${{ "{:,.2f}".format(settlement.gross_freight|float) }}</td>
+              <td></td>
+              <td class="text-right" style="color: var(--primary-navy);">${{ "{:,.2f}".format(settlement.gross_driver_earnings|float) }}</td>
+              {% if settlement.status == 'Draft' %}<td></td>{% endif %}
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="10" class="text-center" style="padding: 1.5rem; color: #64748B;">
+                No loads entered yet. {% if settlement.status == 'Draft' %}Click <strong>+ Add Load</strong> to add freight records.{% endif %}
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Deductions Table -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Deductions</span>
+    {% if settlement.status == 'Draft' %}
+    <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('addDedModal').style.display='flex'">+ Add Deduction</button>
+    {% endif %}
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th>Type / Category</th>
+            <th>Date</th>
+            <th>Note</th>
+            <th class="text-right">Amount</th>
+            {% if settlement.status == 'Draft' %}
+            <th class="text-center">Action</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% if deductions %}
+            {% for d in deductions %}
+            <tr>
+              <td><strong>{{ d.description }}</strong></td>
+              <td><span class="badge" style="background:#E2E8F0; color:var(--primary-navy);">{{ d.category }}</span></td>
+              <td>{{ d.deduction_date or '-' }}</td>
+              <td>{{ d.note or '-' }}</td>
+              <td class="text-right" style="color: var(--danger-red);">
+                <strong>${{ "{:,.2f}".format(d.amount|float) }}</strong>
+                {% if d.percentage and d.percentage|float > 0 %}
+                  <br><small style="color:#64748B;">
+                    {% if d.category == 'Dispatch Fee' %}
+                      {{ "%g"|format(d.percentage|float) }}% of gross freight
+                    {% else %}
+                      {{ "%g"|format(d.percentage|float) }}% of ${{ "{:,.2f}".format((d.base_amount if (d.base_amount and d.base_amount|float > 0) else d.amount)|float) }} bill
+                    {% endif %}
+                  </small>
+                {% endif %}
+              </td>
+              {% if settlement.status == 'Draft' %}
+              <td class="text-center" style="white-space: nowrap;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openEditDedModal('{{ d.id }}', '{{ d.description }}', '{{ d.category }}', '{{ (d.base_amount if (d.base_amount and d.base_amount|float > 0) else d.amount)|float }}', '{{ d.deduction_date or '' }}', `{{ (d.note or '')|replace('`', '') }}`, '{{ d.percentage or 0 }}')" style="padding: 0.15rem 0.45rem; font-size: 0.75rem; margin-right: 4px;">Edit</button>
+                <form action="/settlements/{{ settlement.id }}/deductions/{{ d.id }}/delete" method="POST" style="display:inline;" onsubmit="return confirm('Remove deduction {{ d.description }}?');">
+                  <button type="submit" class="btn btn-danger btn-sm" style="padding: 0.15rem 0.4rem; font-size: 0.75rem;">Delete</button>
+                </form>
+              </td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+            <tr style="background-color: var(--header-gray); font-weight: 700;">
+              <td colspan="4">Total Deductions</td>
+              <td class="text-right" style="color: var(--danger-red);">${{ "{:,.2f}".format(settlement.total_deductions|float) }}</td>
+              {% if settlement.status == 'Draft' %}<td></td>{% endif %}
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="6" class="text-center" style="padding: 1.5rem; color: #64748B;">
+                No deductions recorded for this settlement.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Settlement Summary Box (TransportPro Layout with Year-to-Date Performance) -->
+<div class="card" style="border: 1px solid var(--border-color); box-shadow: var(--shadow-lg); overflow: hidden; border-radius: var(--radius-lg);">
+  <div class="card-header" style="background: var(--primary-blue-gradient); color: #FFFFFF; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; padding: 1.1rem 1.4rem;">
+    <span class="card-title" style="color: #FFFFFF;">Settlement Summary</span>
+    <span style="font-size: 0.85rem; color: #E2E8F0; font-weight: 600;">Total Loads: {{ settlement.total_loads }} &nbsp;|&nbsp; Total Miles: {{ "{:,}".format(settlement.total_miles|int) }}</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 50%;">Earnings</th>
+            <th class="text-right" style="font-size: 0.9rem; width: 25%;">Current Settlement</th>
+            <th class="text-right" style="font-size: 0.9rem; width: 25%;">{{ ytd.ytd_label if ytd and ytd.ytd_label else 'Grand Total' }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="padding-left: 1.25rem;">Total Load Earnings</td>
+            <td class="text-right"><strong>${{ "{:,.2f}".format(settlement.gross_driver_earnings|float) }}</strong></td>
+            <td class="text-right">${{ "{:,.2f}".format(ytd.gross_driver_earnings|float) }}</td>
+          </tr>
+          <tr style="background-color: #F8FAFC; font-weight: 700;">
+            <td>Gross Earnings</td>
+            <td class="text-right"><strong>${{ "{:,.2f}".format(settlement.gross_driver_earnings|float) }}</strong></td>
+            <td class="text-right">${{ "{:,.2f}".format(ytd.gross_driver_earnings|float) }}</td>
+          </tr>
+          <tr style="background-color: #FFFFFF; font-weight: 800; color: var(--primary-navy);">
+            <td colspan="3" style="text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.5px;">Deductions</td>
+          </tr>
+          <tr>
+            <td style="padding-left: 1.25rem;">Total Other Deductions</td>
+            <td class="text-right" style="color: var(--danger-red);"><strong>-${{ "{:,.2f}".format(settlement.total_deductions|float) }}</strong></td>
+            <td class="text-right" style="color: var(--danger-red);">-${{ "{:,.2f}".format(ytd.total_deductions|float) }}</td>
+          </tr>
+          <tr style="background-color: #F8FAFC; font-weight: 700;">
+            <td>Total Deductions</td>
+            <td class="text-right" style="color: var(--danger-red);"><strong>-${{ "{:,.2f}".format(settlement.total_deductions|float) }}</strong></td>
+            <td class="text-right" style="color: var(--danger-red);">-${{ "{:,.2f}".format(ytd.total_deductions|float) }}</td>
+          </tr>
+          {% if settlement.operator_type == 'Percentage Operator' %}
+          <tr style="background-color: #F8FAFC;">
+            <td style="padding-left: 1.25rem;">Total Load Earnings &minus; Total Deductions</td>
+            <td class="text-right"><strong>${{ "{:,.2f}".format(net_before_operator|float) }}</strong></td>
+            <td class="text-right"></td>
+          </tr>
+          <tr style="background-color: #EFF6FF;">
+            <td style="padding-left: 1.25rem; color: #1E40AF; font-weight: 600;">Operator Share Rate</td>
+            <td class="text-right" style="color: #1E40AF; font-weight: 700;">{{ settlement.operator_percentage }}%</td>
+            <td class="text-right"></td>
+          </tr>
+          {% endif %}
+          <tr style="background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%); border-top: 2.5px solid #10B981;">
+            <td style="font-size: 1.15rem; font-weight: 700; color: var(--success-green);">
+              {% if settlement.operator_type == 'Percentage Operator' %}GRAND TOTAL driver earning ({{ settlement.operator_percentage }}%){% else %}GRAND TOTAL{% endif %}
+            </td>
+            <td class="text-right" style="font-size: 1.35rem; font-weight: 800; color: var(--success-green);">
+              ${{ "{:,.2f}".format(settlement.net_settlement|float) }}
+            </td>
+            <td class="text-right" style="font-size: 1.15rem; font-weight: 700; color: var(--success-green);">
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modals -->
+{% if settlement.status == 'Draft' %}
+<!-- Add Load Modal -->
+<div id="addLoadModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#FFF; padding:2rem; border-radius:8px; width:90%; max-width:600px; max-height:90vh; overflow-y:auto; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+    <h3 style="color:var(--primary-navy); margin-bottom:1rem;">Add Load / Shipment</h3>
+    <form method="POST" action="/settlements/{{ settlement.id }}/loads/add">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Load # *</label>
+          <input type="text" name="load_number" class="form-control" required placeholder="e.g. 1001">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ship Date</label>
+          <input type="date" name="ship_date" class="form-control" value="{{ settlement.settlement_date }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Origin</label>
+          <input type="text" name="origin" class="form-control" placeholder="Denver, CO">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Destination</label>
+          <input type="text" name="destination" class="form-control" placeholder="Chicago, IL">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Miles</label>
+          <input type="number" name="miles" class="form-control" value="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tractor</label>
+          <input type="text" name="tractor" class="form-control" value="{{ settlement.tractor_number or '' }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Gross Freight ($) *</label>
+          <input type="number" step="0.01" name="gross_freight" class="form-control" required placeholder="4000.00">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Driver % *</label>
+          <input type="number" step="0.01" name="driver_percentage" class="form-control" value="{{ settlement.settlement_percentage }}" required>
+        </div>
+      </div>
+      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('addLoadModal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Load</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Deduction Modal -->
+<div id="addDedModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#FFF; padding:2rem; border-radius:8px; width:90%; max-width:550px; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+    <h3 style="color:var(--primary-navy); margin-bottom:1rem;">Add Deduction</h3>
+    <form method="POST" action="/settlements/{{ settlement.id }}/deductions/add">
+      <div class="form-group">
+        <label class="form-label">Category *</label>
+        <select name="category" id="modalDedCategory" class="form-control" required onchange="onCategoryChange('modal')">
+          <option value="">-- Select Category --</option>
+          <option value="Fuel">Fuel</option>
+          <option value="Maintenance">Maintenance</option>
+          <option value="Trailer Rental">Trailer Rental</option>
+          <option value="Insurance">Insurance</option>
+          <option value="ELD">ELD</option>
+          <option value="IFTA">IFTA</option>
+          <option value="Advances">Advances</option>
+          <option value="Dispatch Fee">Dispatch Fee (% of Gross)</option>
+          <option value="Other Deductions">Other Deductions</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description *</label>
+        <input type="text" name="description" id="modalDedDesc" class="form-control" placeholder="e.g. Fuel, Insurance, ELD..." required>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" id="modalDedAmountLabel">Total Bill / Amount ($) *</label>
+          <input type="number" step="0.01" min="0" name="amount" id="modalDedAmount" class="form-control" placeholder="0.00" oninput="dedPreview('modal')">
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="modalDedPctLabel">Driver Share % (optional)</label>
+          <input type="number" step="0.01" min="0" max="100" name="percentage" id="modalDedPct" class="form-control" placeholder="e.g. 50" oninput="dedPreview('modal')">
+          <small id="modalDedPctPreview" style="display:block; margin-top:0.35rem; color:#059669; font-weight:600;"></small>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input type="date" name="deduction_date" class="form-control" value="{{ settlement.settlement_date }}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Optional Note</label>
+        <input type="text" name="note" class="form-control" placeholder="Receipt / invoice reference">
+      </div>
+      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('addDedModal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Deduction</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- Edit Load Modal -->
+<div id="editLoadModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#FFF; padding:2rem; border-radius:8px; width:90%; max-width:600px; max-height:90vh; overflow-y:auto; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+    <h3 style="color:var(--primary-navy); margin-bottom:1rem;">Edit Load / Shipment</h3>
+    <form id="editLoadForm" method="POST" action="">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Load # *</label>
+          <input type="text" name="load_number" id="edit_load_number" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ship Date</label>
+          <input type="date" name="ship_date" id="edit_load_ship_date" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Origin</label>
+          <input type="text" name="origin" id="edit_load_origin" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Destination</label>
+          <input type="text" name="destination" id="edit_load_destination" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Miles</label>
+          <input type="number" name="miles" id="edit_load_miles" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tractor</label>
+          <input type="text" name="tractor" id="edit_load_tractor" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Gross Freight ($) *</label>
+          <input type="number" step="0.01" name="gross_freight" id="edit_load_gross_freight" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Driver % *</label>
+          <input type="number" step="0.01" name="driver_percentage" id="edit_load_driver_percentage" class="form-control" required>
+        </div>
+      </div>
+      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('editLoadModal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update Load</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Deduction Modal -->
+<div id="editDedModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#FFF; padding:2rem; border-radius:8px; width:90%; max-width:550px; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+    <h3 style="color:var(--primary-navy); margin-bottom:1rem;">Edit Deduction</h3>
+    <form id="editDedForm" method="POST" action="">
+      <div class="form-group">
+        <label class="form-label">Category *</label>
+        <select name="category" id="edit_ded_category" class="form-control" required onchange="onCategoryChange('edit_ded')">
+          <option value="Fuel">Fuel</option>
+          <option value="Maintenance">Maintenance</option>
+          <option value="Trailer Rental">Trailer Rental</option>
+          <option value="Insurance">Insurance</option>
+          <option value="ELD">ELD</option>
+          <option value="IFTA">IFTA</option>
+          <option value="Advances">Advances</option>
+          <option value="Dispatch Fee">Dispatch Fee (% of Gross)</option>
+          <option value="Other Deductions">Other Deductions</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description *</label>
+        <input type="text" name="description" id="edit_ded_description" class="form-control" required>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" id="edit_ded_amount_label">Total Bill / Amount ($) *</label>
+          <input type="number" step="0.01" min="0" name="amount" id="edit_ded_amount" class="form-control" oninput="dedPreview('edit_ded')">
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="edit_ded_pct_label">Driver Share % (optional)</label>
+          <input type="number" step="0.01" min="0" max="100" name="percentage" id="edit_ded_pct" class="form-control" placeholder="e.g. 50" oninput="dedPreview('edit_ded')">
+          <small id="edit_ded_pct_preview" style="display:block; margin-top:0.35rem; color:#059669; font-weight:600;"></small>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input type="date" name="deduction_date" id="edit_ded_date" class="form-control">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Optional Note</label>
+        <input type="text" name="note" id="edit_ded_note" class="form-control">
+      </div>
+      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('editDedModal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update Deduction</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Settlement Info Modal -->
+<div id="editSettlementModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#FFF; padding:2rem; border-radius:8px; width:90%; max-width:550px; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+    <h3 style="color:var(--primary-navy); margin-bottom:1rem;">Edit Settlement Information</h3>
+    <form method="POST" action="/settlements/{{ settlement.id }}/edit">
+      <div class="form-group">
+        <label class="form-label">Settlement # *</label>
+        <input type="text" name="settlement_number" class="form-control" value="{{ settlement.settlement_number }}" required>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Period Start Date *</label>
+          <input type="date" name="period_start_date" class="form-control" value="{{ settlement.period_start_date }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Period End Date *</label>
+          <input type="date" name="period_end_date" class="form-control" value="{{ settlement.period_end_date }}" required>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Settlement Date *</label>
+          <input type="date" name="settlement_date" class="form-control" value="{{ settlement.settlement_date }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tractor #</label>
+          <input type="text" name="tractor_number" class="form-control" value="{{ settlement.tractor_number or '' }}">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Operator Classification *</label>
+          <select name="operator_type" id="edit_modal_operator_type" class="form-control" onchange="if (this.value === 'Percentage Operator') { document.querySelector('#editSettlementModal input[name=settlement_percentage]').value = '100.0'; }">
+            <option value="Owner Operator" {% if settlement.operator_type != 'Percentage Operator' %}selected{% endif %}>Owner Operator</option>
+            <option value="Percentage Operator" {% if settlement.operator_type == 'Percentage Operator' %}selected{% endif %}>Percentage Operator</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Operator Share Rate (%)</label>
+          <input type="number" step="0.01" min="0" max="100" name="operator_percentage" class="form-control" value="{{ settlement.operator_percentage or 0.0 }}" placeholder="e.g. 50.0">
+          <small style="color: #64748B;">For Percentage Operator: share of net earnings</small>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Settlement Rate (%) *</label>
+          <input type="number" step="0.01" name="settlement_percentage" class="form-control" value="{{ settlement.settlement_percentage }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Payment Method *</label>
+          <select name="payment_method" class="form-control">
+            <option value="ACH" {% if settlement.payment_method == 'ACH' %}selected{% endif %}>Direct Deposit (ACH)</option>
+            <option value="Check" {% if settlement.payment_method == 'Check' %}selected{% endif %}>Check</option>
+            <option value="Wire" {% if settlement.payment_method == 'Wire' %}selected{% endif %}>Wire Transfer</option>
+            <option value="Zelle" {% if settlement.payment_method == 'Zelle' %}selected{% endif %}>Zelle</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('editSettlementModal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Mark Paid Modal -->
+<div id="payModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#FFF; padding:2rem; border-radius:8px; width:90%; max-width:480px; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+    <h3 style="color:var(--primary-navy); margin-bottom:1rem;">Mark Settlement as Paid</h3>
+    <form method="POST" action="/settlements/{{ settlement.id }}/pay">
+      <div class="form-group">
+        <label class="form-label">Payment Date *</label>
+        <input type="date" name="payment_date" class="form-control" value="{{ today_str }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payment Method *</label>
+        <select name="payment_method" class="form-control">
+          <option value="ACH" {% if settlement.payment_method == 'ACH' %}selected{% endif %}>Direct Deposit (ACH)</option>
+          <option value="Check" {% if settlement.payment_method == 'Check' %}selected{% endif %}>Check</option>
+          <option value="Wire" {% if settlement.payment_method == 'Wire' %}selected{% endif %}>Wire Transfer</option>
+          <option value="Zelle" {% if settlement.payment_method == 'Zelle' %}selected{% endif %}>Zelle</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Check / Reference / Transaction #</label>
+        <input type="text" name="payment_reference" class="form-control" placeholder="e.g. TR-994821 or Check #1042">
+      </div>
+      <div style="margin-top:1.5rem; display:flex; gap:1rem; justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('payModal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-success">Confirm Payment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openEditLoadModal(id, num, orig, dest, miles, tractor, shipDate, gross, pct) {
+    document.getElementById('editLoadForm').action = '/settlements/{{ settlement.id }}/loads/' + id + '/edit';
+    document.getElementById('edit_load_number').value = num;
+    document.getElementById('edit_load_origin').value = orig;
+    document.getElementById('edit_load_destination').value = dest;
+    document.getElementById('edit_load_miles').value = miles;
+    document.getElementById('edit_load_tractor').value = tractor;
+    document.getElementById('edit_load_ship_date').value = shipDate;
+    document.getElementById('edit_load_gross_freight').value = parseFloat(gross).toFixed(2);
+    document.getElementById('edit_load_driver_percentage').value = parseFloat(pct).toFixed(2);
+    document.getElementById('editLoadModal').style.display = 'flex';
+  }
+
+  const SETTLEMENT_GROSS_FREIGHT = {{ (settlement.gross_freight or 0)|float }};
+
+  function onCategoryChange(prefix) {
+    const isModal = (prefix === 'modal');
+    const catSel = document.getElementById(isModal ? 'modalDedCategory' : 'edit_ded_category');
+    const descInput = document.getElementById(isModal ? 'modalDedDesc' : 'edit_ded_description');
+    const amtLabel = document.getElementById(isModal ? 'modalDedAmountLabel' : 'edit_ded_amount_label');
+    const pctLabel = document.getElementById(isModal ? 'modalDedPctLabel' : 'edit_ded_pct_label');
+    const pctInput = document.getElementById(isModal ? 'modalDedPct' : 'edit_ded_pct');
+
+    if (isModal && descInput && catSel.value) {
+      descInput.value = catSel.value;
+    }
+
+    if (catSel && catSel.value === 'Dispatch Fee') {
+      if (amtLabel) amtLabel.textContent = 'Flat Amount ($) (or use %)';
+      if (pctLabel) pctLabel.textContent = '% of Gross Freight';
+      if (pctInput) pctInput.placeholder = 'e.g. 10';
+    } else {
+      if (amtLabel) amtLabel.textContent = 'Total Bill / Amount ($) *';
+      if (pctLabel) pctLabel.textContent = 'Driver Share % (optional)';
+      if (pctInput) pctInput.placeholder = 'e.g. 50';
+    }
+    dedPreview(prefix);
+  }
+
+  function dedPreview(prefix) {
+    const isModal = (prefix === 'modal');
+    const catSel = document.getElementById(isModal ? 'modalDedCategory' : 'edit_ded_category');
+    const amtInput = document.getElementById(isModal ? 'modalDedAmount' : 'edit_ded_amount');
+    const pctInput = document.getElementById(isModal ? 'modalDedPct' : 'edit_ded_pct');
+    const previewEl = document.getElementById(isModal ? 'modalDedPctPreview' : 'edit_ded_pct_preview');
+    if (!previewEl) return;
+
+    const cat = catSel ? catSel.value : '';
+    const amt = parseFloat(amtInput ? amtInput.value : 0) || 0;
+    const pct = parseFloat(pctInput ? pctInput.value : 0) || 0;
+
+    if (cat === 'Dispatch Fee') {
+      if (pct > 0) {
+        const calcAmt = (SETTLEMENT_GROSS_FREIGHT * pct / 100);
+        previewEl.textContent = pct + '% of $' + SETTLEMENT_GROSS_FREIGHT.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' gross = $' + calcAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      } else {
+        previewEl.textContent = amt > 0 ? 'Flat dispatch fee: $' + amt.toFixed(2) : '';
+      }
+    } else {
+      if (pct > 0 && amt > 0) {
+        const calcAmt = (amt * pct / 100);
+        previewEl.textContent = pct + '% of $' + amt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' bill = $' + calcAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' driver deduction';
+      } else if (amt > 0) {
+        previewEl.textContent = '100% of bill = $' + amt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' driver deduction';
+      } else {
+        previewEl.textContent = '';
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    onCategoryChange('modal');
+  });
+
+  function openEditDedModal(id, desc, cat, amt, date, note, pct) {
+    document.getElementById('editDedForm').action = '/settlements/{{ settlement.id }}/deductions/' + id + '/edit';
+    document.getElementById('edit_ded_description').value = desc;
+    document.getElementById('edit_ded_category').value = cat;
+    document.getElementById('edit_ded_amount').value = parseFloat(amt || 0).toFixed(2);
+    const pctVal = parseFloat(pct) || 0;
+    document.getElementById('edit_ded_pct').value = pctVal > 0 ? pctVal : '';
+    document.getElementById('edit_ded_date').value = date;
+    document.getElementById('edit_ded_note').value = note;
+    onCategoryChange('edit_ded');
+    document.getElementById('editDedModal').style.display = 'flex';
+  }
+</script>
+
+<script>
+function emailSettlementViaDevice(btn) {
+  const pdfUrl = "/settlements/{{ settlement.id }}/pdf";
+  const filename = "Settlement_{{ settlement.settlement_number }}.pdf";
+  const toEmail = "{{ settlement.driver_email or '' }}";
+  const driverName = "{{ settlement.driver_name|e }}";
+  const settleNum = "{{ settlement.settlement_number|e }}";
+  const settleDate = "{{ settlement.settlement_date or 'N/A' }}";
+  const netAmt = "{{ '{:,.2f}'.format(settlement.net_settlement|float) }}";
+  const subject = `Sara Express LLC - Settlement #${settleNum} - ${driverName}`;
+  const body = `Dear ${driverName},\n\nPlease find attached your official settlement statement #${settleNum} for the period ending ${settleDate}.\n\nNet Settlement Amount: $${netAmt}\n\nIf you have any questions regarding this statement, please contact Sara Express LLC.\n\nBest regards,\nSara Express LLC`;
+  sendEmailViaDeviceApp({ pdfUrl, filename, toEmail, subject, body, btnEl: btn });
+}
+</script>
+{% endblock %}

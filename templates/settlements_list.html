@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Weekly Settlements - Sara Express LLC{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Weekly Settlements</h1>
+    <p class="page-subtitle">Track, draft, finalize, and pay driver owner-operator settlements</p>
+  </div>
+  <div class="action-bar">
+    <a href="/settlements/export-excel{% if request.url.query %}?{{ request.url.query }}{% endif %}" class="btn btn-success" title="Export settlements to Excel">
+      📗 Export to Excel (.xlsx)
+    </a>
+    <a href="/settlements/new" class="btn btn-primary">+ New Settlement</a>
+  </div>
+</div>
+
+<!-- Search & Filters -->
+<form method="GET" action="/settlements" class="filter-bar">
+  <div class="form-group" style="margin-bottom: 0; min-width: 220px;">
+    <label class="form-label">Driver</label>
+    <select name="driver_id" class="form-control" onchange="this.form.submit()">
+      <option value="">All Drivers</option>
+      {% for d in drivers %}
+      <option value="{{ d.id }}" {% if selected_driver_id == d.id|string %}selected{% endif %}>{{ d.full_name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="form-group" style="margin-bottom: 0; min-width: 150px;">
+    <label class="form-label">Status</label>
+    <select name="status" class="form-control" onchange="this.form.submit()">
+      <option value="">All Statuses</option>
+      <option value="Draft" {% if selected_status == 'Draft' %}selected{% endif %}>Draft</option>
+      <option value="Finalized" {% if selected_status == 'Finalized' %}selected{% endif %}>Finalized</option>
+      <option value="Paid" {% if selected_status == 'Paid' %}selected{% endif %}>Paid</option>
+    </select>
+  </div>
+
+  <div class="form-group" style="margin-bottom: 0; width: 120px;">
+    <label class="form-label">Year</label>
+    <select name="year" class="form-control" onchange="this.form.submit()">
+      <option value="">All Years</option>
+      {% for y in available_years %}
+      <option value="{{ y }}" {% if selected_year == y|string %}selected{% endif %}>{{ y }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="form-group" style="margin-bottom: 0; min-width: 180px;">
+    <label class="form-label">Settlement # / Keyword</label>
+    <input type="text" name="q" value="{{ query or '' }}" class="form-control" placeholder="e.g. SET-2026-001">
+  </div>
+
+  <button type="submit" class="btn btn-secondary">Filter</button>
+  <a href="/settlements" class="btn btn-secondary">Reset</a>
+</form>
+
+<!-- Settlements List -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Settlement Records ({{ settlements|length }})</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Settlement #</th>
+            <th>Driver Name</th>
+            <th>Tractor #</th>
+            <th>Settlement Period</th>
+            <th>Settlement Date</th>
+            <th class="text-right">Loads</th>
+            <th class="text-right">Gross Earnings</th>
+            <th class="text-right">Deductions</th>
+            <th class="text-right">Net Settlement</th>
+            <th class="text-center">Status</th>
+            <th class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if settlements %}
+            {% for s in settlements %}
+            <tr>
+              <td><strong><a href="/settlements/{{ s.id }}" style="color: var(--primary-navy); text-decoration: none;">{{ s.settlement_number }}</a></strong></td>
+              <td>
+                {{ s.driver_name }}
+                {% if s.operator_type == 'Percentage Operator' %}
+                <br><span class="badge" style="background: #EFF6FF; color: #1E40AF; font-size: 0.72rem; padding: 2px 6px;">{{ s.operator_percentage }}% Share</span>
+                {% endif %}
+              </td>
+              <td>{{ s.tractor_number or '-' }}</td>
+              <td>{{ s.period_start_date }} to {{ s.period_end_date }}</td>
+              <td>{{ s.settlement_date }}</td>
+              <td class="text-right">{{ s.total_loads }}</td>
+              <td class="text-right">${{ "{:,.2f}".format(s.gross_driver_earnings|float) }}</td>
+              <td class="text-right">${{ "{:,.2f}".format(s.total_deductions|float) }}</td>
+              <td class="text-right"><strong>${{ "{:,.2f}".format(s.net_settlement|float) }}</strong></td>
+              <td class="text-center">
+                <span class="badge badge-{{ s.status|lower }}">{{ s.status }}</span>
+              </td>
+              <td class="text-center" style="white-space: nowrap;">
+                <a href="/settlements/{{ s.id }}" class="btn btn-secondary btn-sm">View / Edit</a>
+                {% if s.status == 'Draft' %}
+                <form action="/settlements/{{ s.id }}/delete" method="POST" style="display: inline;" onsubmit="return confirm('Delete draft settlement {{ s.settlement_number }}?');">
+                  <button type="submit" class="btn btn-danger btn-sm" style="padding: 0.2rem 0.45rem; font-size: 0.75rem;">Delete</button>
+                </form>
+                {% else %}
+                <a href="/settlements/{{ s.id }}/print" target="_blank" class="btn btn-secondary btn-sm">Print</a>
+                <a href="/settlements/{{ s.id }}/pdf" class="btn btn-secondary btn-sm">PDF</a>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="11" class="text-center" style="padding: 2rem; color: #64748B;">
+                No settlements found matching the criteria. Click <strong>+ New Settlement</strong> to create one.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Settings - Sara Express LLC Settlements{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Company &amp; System Settings</h1>
+    <p class="page-subtitle">Configure company details, default settlement percentage, and audit log history</p>
+  </div>
+</div>
+
+{% if alert_msg %}
+<div class="alert alert-success" style="background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem;">{{ alert_msg }}</div>
+{% endif %}
+{% if error_msg %}
+<div class="alert alert-danger" style="background:#FEF2F2; color:#991B1B; border:1px solid #FECACA; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem;">{{ error_msg }}</div>
+{% endif %}
+{% if success_msg %}
+<div class="alert alert-success" style="background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem;">{{ success_msg }}</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Company Profile</span>
+  </div>
+  <div class="card-body">
+    <form method="POST" action="/settings">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Company Legal Name</label>
+          <input type="text" name="company_name" class="form-control" value="{{ settings.company_name or 'Sara Express LLC' }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Address</label>
+          <input type="text" name="address_line" class="form-control" value="{{ settings.address_line or 'Company Street Address' }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">City, State ZIP</label>
+          <input type="text" name="city_state_zip" class="form-control" value="{{ settings.city_state_zip or 'City, State ZIP' }}" required>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Default Driver Settlement %</label>
+          <input type="number" step="0.01" name="default_percentage" class="form-control" value="{{ settings.default_percentage or '88.0' }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Default Payment Method</label>
+          <select name="default_payment_method" class="form-control">
+            <option value="ACH" {% if settings.default_payment_method == 'ACH' %}selected{% endif %}>Direct Deposit (ACH)</option>
+            <option value="Check" {% if settings.default_payment_method == 'Check' %}selected{% endif %}>Check</option>
+            <option value="Wire" {% if settings.default_payment_method == 'Wire' %}selected{% endif %}>Wire</option>
+            <option value="Zelle" {% if settings.default_payment_method == 'Zelle' %}selected{% endif %}>Zelle</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top: 1rem;">
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Admin Security / Change Password -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">🔐 Change Password</span>
+  </div>
+  <div class="card-body">
+    <p style="color: #64748B; font-size: 0.88rem; margin-bottom: 1.25rem;">
+      Update your login password for account <strong>{{ current_user.username }}</strong>. Make sure your new password is at least 6 characters.
+    </p>
+    <form method="POST" action="/settings/change-password" style="max-width: 500px;">
+      <div class="form-group">
+        <label class="form-label">Current Password *</label>
+        <input type="password" name="current_password" class="form-control" required placeholder="Enter current password">
+      </div>
+      <div class="form-group">
+        <label class="form-label">New Password *</label>
+        <input type="password" name="new_password" class="form-control" required minlength="6" placeholder="Enter new password (min 6 characters)">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm New Password *</label>
+        <input type="password" name="confirm_password" class="form-control" required minlength="6" placeholder="Re-enter new password">
+      </div>
+      <div style="margin-top: 1rem;">
+        <button type="submit" class="btn btn-primary">Update Password</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<!-- Local Phone Storage (IndexedDB) -->
+<div class="card">
+  <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <span class="card-title">📱 Phone &amp; Device Local Storage (IndexedDB)</span>
+    <span style="font-size: 0.8rem; background: #ECFDF5; color: #065F46; padding: 0.25rem 0.6rem; border-radius: 12px; font-weight: 600;">Active Offline Mirror</span>
+  </div>
+  <div class="card-body">
+    <p style="color: #475569; font-size: 0.9rem; margin-bottom: 1.25rem;">
+      All company records (drivers, weekly settlements, 1099 payments, deductions, and profile settings) are automatically saved and mirrored directly into your phone / device storage (Safari &amp; Chrome IndexedDB) every time you load or edit any page.
+    </p>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+      <button type="button" onclick="syncDataToDevice(false)" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+        <span>🔄</span> Save / Sync to Phone Now
+      </button>
+
+      <button type="button" onclick="downloadDeviceBackupJson()" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.4rem; color: #0B2545; border-color: #0B2545;">
+        <span>📥</span> Download Backup File (.json) to Phone
+      </button>
+
+      <label class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.4rem; color: #475569; border-color: #94A3B8; cursor: pointer; margin: 0;">
+        <span>📤</span> Restore from Phone Backup (.json)
+        <input type="file" accept=".json" onchange="handleDeviceRestoreFile(event)" style="display: none;">
+      </label>
+    </div>
+  </div>
+</div>
+
+<!-- Financial Audit Trail -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Financial Audit Logs ({{ audit_logs|length }})</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 180px;">Timestamp</th>
+            <th style="width: 140px;">Settlement ID</th>
+            <th style="width: 160px;">Action</th>
+            <th>Details &amp; Audit Rationale</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if audit_logs %}
+            {% for log in audit_logs %}
+            <tr>
+              <td><small>{{ log.timestamp }}</small></td>
+              <td>
+                {% if log.settlement_id %}
+                <a href="/settlements/{{ log.settlement_id }}">Settlement #{{ log.settlement_id }}</a>
+                {% else %}-{% endif %}
+              </td>
+              <td><strong>{{ log.action }}</strong></td>
+              <td>{{ log.details }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="4" class="text-center" style="padding: 1.5rem; color: #64748B;">No audit trail events recorded yet.</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

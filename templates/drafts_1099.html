@@ -1,0 +1,623 @@
+{% extends "base.html" %}
+{% block title %}1099 Settlement Draft - {{ driver.full_name }} - Sara Express LLC{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+  <div>
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <span style="background: #FEF3C7; color: #92400E; font-size: 0.75rem; font-weight: bold; padding: 0.2rem 0.5rem; border-radius: 4px; border: 1px solid #FCD34D;">
+        OFFICIAL 1099 DRAFT
+      </span>
+      <h1 class="page-title" style="margin: 0;">1099 Settlement Draft</h1>
+    </div>
+    <p class="page-subtitle" style="margin-top: 0.25rem;">
+      Sara Express LLC &bull; Company Street Address, City, State ZIP
+    </p>
+  </div>
+  {% if driver %}
+  <div class="action-bar" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    <button type="button" class="btn btn-primary" onclick="openAddPaymentModal()">+ Record Payment</button>
+    <a href="/drafts-1099/export-excel" class="btn" style="background: #107C41; color: white; font-weight: 700; text-decoration: none; border-radius: 6px; padding: 0.5rem 0.9rem; display: inline-flex; align-items: center; gap: 0.35rem;">📗 Download Master Excel (.xlsx)</a>
+    <a href="/drafts-1099/{{ driver.id }}/print?year={{ year }}" target="_blank" class="btn btn-secondary">🖨️ Print Statement</a>
+    <a href="/drafts-1099/{{ driver.id }}/print-weekly?year={{ year }}" target="_blank" class="btn" style="background: #0B2545; color: white; text-decoration: none; border-radius: 6px; padding: 0.5rem 0.9rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">🖨️ Print Weekly Summary</a>
+    <a href="/drafts-1099/{{ driver.id }}/pdf?year={{ year }}" class="btn btn-secondary">📥 Download PDF</a>
+    <button type="button" onclick="email1099StatementViaDevice(this)" class="btn" style="background: #0B2545; color: white; font-weight: 600; padding: 0.5rem 0.9rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 0.35rem; border: none; cursor: pointer;" title="Attach 1099 Statement PDF, Header & Text in Device Email App">
+        📧 Email Statement PDF
+      </button>
+    <a href="/drafts-1099/{{ driver.id }}/csv?year={{ year }}" class="btn btn-secondary">📊 Export CSV</a>
+  </div>
+  {% else %}
+  <div class="action-bar">
+    <a href="/drivers/new" class="btn btn-primary">+ Add First Driver</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if alert_msg %}
+<div class="alert alert-success" style="background: #D1FAE5; color: #065F46; padding: 0.75rem 1rem; border-radius: 6px; margin-top: 1rem; margin-bottom: 1rem; border: 1px solid #A7F3D0; font-weight: 600;">
+  {{ alert_msg }}
+</div>
+{% endif %}
+{% if error_msg %}
+<div class="alert alert-danger" style="background: #FEE2E2; color: #991B1B; padding: 0.75rem 1rem; border-radius: 6px; margin-top: 1rem; margin-bottom: 1rem; border: 1px solid #FECACA; font-weight: 600;">
+  {{ error_msg }}
+</div>
+{% endif %}
+
+{% if not driver %}
+<div class="card" style="margin-top: 1.5rem; text-align: center; padding: 3rem 1.5rem;">
+  <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">🚚</div>
+  <h2 style="color: #0B2545; font-size: 1.3rem; margin-bottom: 0.5rem;">No Drivers Found Yet</h2>
+  <p style="color: #64748B; max-width: 500px; margin: 0 auto 1.5rem auto; font-size: 0.95rem;">
+    Your driver database is clean and ready. Add your first driver to begin tracking loads, managing weekly settlements, and drafting 1099 payment records.
+  </p>
+  <a href="/drivers/new" class="btn btn-primary btn-lg">+ Add Your First Driver</a>
+</div>
+{% else %}
+
+<!-- Driver Selector Bar -->
+<div class="card" style="margin-bottom: 1.5rem; background: #F8FAFC; border: 1px solid #E2E8F0;">
+  <div class="card-body" style="padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+    <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+      <form method="GET" action="/drafts-1099" style="display: flex; align-items: center; gap: 0.75rem; margin: 0;">
+        <label style="font-weight: 700; color: #0B2545; font-size: 0.9rem;">Select Driver:</label>
+        <select name="driver_id" class="form-control" style="width: auto; font-weight: 600;" onchange="this.form.submit()">
+          {% for d in all_drivers %}
+          <option value="{{ d.id }}" {% if d.id == driver.id %}selected{% endif %}>{{ d.full_name }} ({{ d.driver_code }})</option>
+          {% endfor %}
+        </select>
+
+        <label style="font-weight: 700; color: #0B2545; font-size: 0.9rem; margin-left: 0.5rem;">Pay Year:</label>
+        <select name="year" class="form-control" style="width: auto; font-weight: 600;" onchange="this.form.submit()">
+          <option value="2026" {% if year == 2026 %}selected{% endif %}>2026</option>
+          <option value="2027" {% if year == 2027 %}selected{% endif %}>2027</option>
+        </select>
+      </form>
+    </div>
+
+    <div>
+      <span style="font-size: 0.85rem; color: #64748B;">First Week Start Date:</span>
+      <span style="font-weight: bold; color: #0B2545;">{{ first_week_start }}</span>
+    </div>
+  </div>
+</div>
+
+<!-- Driver & Payment Information Card -->
+<div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid #1D4E89;">
+  <div class="card-body" style="padding: 1.25rem;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
+      <div>
+        <h3 style="font-size: 0.85rem; color: #64748B; text-transform: uppercase; margin: 0 0 0.5rem 0; letter-spacing: 0.5px;">Driver Information</h3>
+        <div style="font-size: 1.15rem; font-weight: bold; color: #0B2545;">{{ driver.full_name }}</div>
+        <div style="color: #475569; font-size: 0.9rem; margin-top: 0.25rem;">
+          {{ driver.address or '' }} {{ driver.city or '' }} {{ driver.state or '' }} {{ driver.zip_code or '' }}
+        </div>
+        <div style="margin-top: 0.5rem; font-size: 0.85rem; color: #64748B;">
+          Tractor #: <strong style="color: #0B2545;">{{ driver.tractor_number or '-' }}</strong>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="font-size: 0.85rem; color: #64748B; text-transform: uppercase; margin: 0 0 0.5rem 0; letter-spacing: 0.5px;">Payment Information</h3>
+        <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.35rem; font-size: 0.9rem;">
+          <span style="color: #64748B;">Pay Frequency:</span>
+          <span style="font-weight: 600; color: #0B2545;">Weekly</span>
+          
+          <span style="color: #64748B;">Payment Method:</span>
+          <span style="font-weight: 600; color: #0B2545;">{{ driver.payment_method or 'ACH / Direct Deposit' }}</span>
+          
+          <span style="color: #64748B;">Total Year Payments:</span>
+          <span style="font-weight: 800; color: #065F46; font-size: 1.1rem;">${{ "{:,.2f}".format(total_amount_paid|float) }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Payments Draft Table -->
+<div class="card" style="margin-bottom: 2rem;">
+  <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; background: #0B2545; color: white;">
+    <span class="card-title" style="color: white; font-weight: 700;">1099 Settlement Draft Payments ({{ payments|length }})</span>
+    <button type="button" class="btn btn-sm" onclick="openAddPaymentModal()" style="background: #10B981; color: white; border: none; font-weight: bold;">
+      + Add Payment Row
+    </button>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr style="background: #F1F5F9;">
+            <th>Date</th>
+            <th>Tractor</th>
+            <th class="text-right">Bonus</th>
+            <th class="text-right">Payment</th>
+            <th class="text-right">Amount Paid</th>
+            <th>Notes &amp; Expenses</th>
+            <th class="text-center" style="width: 100px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if payments %}
+            {% for p in payments %}
+            <tr>
+              <td><strong>{{ p.payment_date }}</strong></td>
+              <td>{{ p.tractor_number or '-' }}</td>
+              <td class="text-right">${{ "{:,.2f}".format(p.bonus|float) }}</td>
+              <td class="text-right">${{ "{:,.2f}".format(p.base_payment|float) }}</td>
+              <td class="text-right" style="font-weight: 700; color: #065F46;">
+                ${{ "{:,.2f}".format(p.amount_paid|float) }}
+              </td>
+              <td>
+                <span style="color: #64748B; font-size: 0.85rem;">
+                  {{ p.notes or 'This payment is not include Truck expenses' }}
+                </span>
+              </td>
+              <td class="text-center" style="white-space: nowrap;">
+                <a href="/drafts-1099/payment/{{ p.id }}/print" target="_blank" class="btn btn-sm btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; margin-right: 4px; color: #0B2545; font-weight: 600;" title="Print Single Week Settlement Voucher">🖨️ Print</a>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="openEditPaymentModal('{{ p.id }}', '{{ p.payment_date }}', '{{ p.tractor_number or '' }}', '{{ p.base_payment }}', '{{ p.bonus }}', '{{ p.amount_paid }}', `{{ (p.notes or '')|replace('`', '') }}`)" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; margin-right: 4px; color: #0B2545; font-weight: 600;">Edit</button>
+                <form method="POST" action="/drafts-1099/payment/{{ p.id }}/delete" onsubmit="return confirm('Delete this payment entry?');" style="display: inline;">
+                  <input type="hidden" name="driver_id" value="{{ driver.id }}">
+                  <input type="hidden" name="year" value="{{ year }}">
+                  <button type="submit" class="btn btn-sm btn-secondary" style="color: #DC2626; padding: 0.2rem 0.5rem; font-size: 0.75rem;">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="7" style="text-align: center; padding: 2rem; color: #64748B;">
+                No payment entries recorded for {{ driver.full_name }} in {{ year }}.
+                <br><br>
+                <button type="button" class="btn btn-primary" onclick="openAddPaymentModal()">+ Record First Payment</button>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+        <tfoot>
+          <tr style="background: #EBF2FA; font-weight: bold; border-top: 2px solid #0B2545;">
+            <td colspan="2" style="font-size: 1rem; color: #0B2545;">TOTAL ALL PAYMENTS</td>
+            <td class="text-right" style="color: #0B2545;">${{ "{:,.2f}".format(total_bonus|float) }}</td>
+            <td class="text-right" style="color: #0B2545;">${{ "{:,.2f}".format(total_base|float) }}</td>
+            <td class="text-right" style="font-size: 1.15rem; color: #065F46;">
+              ${{ "{:,.2f}".format(total_amount_paid|float) }}
+            </td>
+            <td colspan="2" style="color: #475569; font-style: italic;">
+              This payment is not include Truck expenses
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Section Switcher Tabs: Weekly Summary vs Yearly Report -->
+<div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 2px solid #CBD5E1;">
+  <button id="tab-btn-weekly" class="btn" onclick="switchView('weekly')" style="background: #0B2545; color: white; border-radius: 6px 6px 0 0; font-weight: 600; padding: 0.5rem 1.25rem;">
+    📅 52-Week Payment Summary
+  </button>
+  <button id="tab-btn-yearly" class="btn" onclick="switchView('yearly')" style="background: #E2E8F0; color: #0B2545; border-radius: 6px 6px 0 0; font-weight: 600; padding: 0.5rem 1.25rem;">
+    📊 12-Month Yearly Report
+  </button>
+</div>
+
+<!-- View 1: 52-Week Payment Summary -->
+<div id="view-weekly" class="card" style="margin-bottom: 2rem;">
+  <div class="card-header" style="background: #1D4E89; color: white; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+    <div>
+      <span class="card-title" style="color: white; font-weight: 700;">{{ driver.full_name|upper }} — WEEKLY PAYMENT SUMMARY ({{ year }})</span>
+    </div>
+    
+    <!-- Single Week Quick Print Selector -->
+    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+      <label style="font-size: 0.82rem; font-weight: 600; color: #E2E8F0;">Select Week to Print:</label>
+      <select id="singleWeekSelect" class="form-control" style="width: auto; height: 32px; padding: 2px 8px; font-size: 0.85rem; font-weight: 600; background: #FFFFFF; color: #0F172A;">
+        {% for w in weeks %}
+        <option value="{{ w.week_num }}" {% if w.total_paid > 0 %}style="font-weight: bold; color: #065F46;"{% endif %}>
+          Week {{ w.week_num }} ({{ w.week_start }}){% if w.total_paid > 0 %} - ${{ "{:,.2f}".format(w.total_paid|float) }}{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+      <button type="button" onclick="printSingleSelectedWeek()" class="btn btn-sm" style="background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; font-weight: 700; padding: 0.35rem 0.75rem; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;">
+        🖨️ Print Selected Week
+      </button>
+      <button type="button" onclick="downloadSingleSelectedWeekPdf()" class="btn btn-sm" style="background: #E2E8F0; color: #0B2545; border: 1px solid #CBD5E1; font-weight: 700; padding: 0.35rem 0.75rem; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;">
+        📥 Download Week PDF
+      </button>
+      <button type="button" onclick="editSingleSelectedWeek()" class="btn btn-sm" style="background: #D97706; color: white; border: none; font-weight: 700; padding: 0.35rem 0.75rem; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;">
+        ✏️ Edit Selected Week
+      </button>
+      <button type="button" onclick="emailSingleSelectedWeek()" class="btn btn-sm" style="background: #0B2545; color: white; border: none; font-weight: 700; padding: 0.35rem 0.75rem; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;">
+        📧 Email Selected Week
+      </button>
+      <a href="/drafts-1099/{{ driver.id }}/print-weekly?year={{ year }}" target="_blank" class="btn btn-sm" style="background: #10B981; color: white; border: none; font-weight: 700; text-decoration: none; padding: 0.35rem 0.85rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.35rem;">
+        🖨️ Print All 52 Weeks
+      </a>
+    </div>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-container" style="max-height: 480px; overflow-y: auto;">
+      <table class="data-table">
+        <thead style="position: sticky; top: 0; background: #F1F5F9; z-index: 2;">
+          <tr>
+            <th style="width: 80px;">Week #</th>
+            <th>Week Start</th>
+            <th>Week End</th>
+            <th class="text-right">Total Paid</th>
+            <th class="text-right">Cumulative (YTD)</th>
+            <th class="text-center" style="width: 250px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for w in weeks %}
+          <tr {% if w.total_paid > 0 %}style="background: #F0FDF4; font-weight: 600;"{% endif %}>
+            <td>Week {{ w.week_num }}</td>
+            <td>{{ w.week_start }}</td>
+            <td>{{ w.week_end }}</td>
+            <td class="text-right">
+              {% if w.total_paid > 0 %}
+                <span style="color: #065F46;">${{ "{:,.2f}".format(w.total_paid|float) }}</span>
+              {% else %}
+                <span style="color: #94A3B8;">$0.00</span>
+              {% endif %}
+            </td>
+            <td class="text-right" style="color: #0B2545;">
+              ${{ "{:,.2f}".format(w.cumulative|float) }}
+            </td>
+            <td class="text-center" style="white-space: nowrap;">
+              {% if w.payments %}
+                {% for p in w.payments %}
+                <button type="button" class="btn btn-sm" onclick="openEditPaymentModal('{{ p.id }}', '{{ p.payment_date }}', '{{ p.tractor_number or '' }}', '{{ p.base_payment }}', '{{ p.bonus }}', '{{ p.amount_paid }}', `{{ (p.notes or '')|replace('`', '') }}`)" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; background: #D97706; color: white; border: none; border-radius: 4px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.2rem; margin-right: 3px;" title="Edit Week {{ w.week_num }} Payment (${{ p.amount_paid }})">
+                  ✏️ Edit
+                </button>
+                {% endfor %}
+              {% else %}
+                <button type="button" class="btn btn-sm" onclick="openAddPaymentModalForDate('{{ w.week_start }}')" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; color: #475569; background: #F1F5F9; border: 1px dashed #CBD5E1; border-radius: 4px; font-weight: 600; cursor: pointer; margin-right: 3px;" title="Record Payment for Week {{ w.week_num }}">
+                  + Pay
+                </button>
+              {% endif %}
+              <a href="/drafts-1099/{{ driver.id }}/print-week/{{ w.week_num }}?year={{ year }}" target="_blank" class="btn btn-sm" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; background: {% if w.total_paid > 0 %}#065F46{% else %}#0B2545{% endif %}; color: white; text-decoration: none; border-radius: 4px; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;" title="Print Week {{ w.week_num }} Voucher">
+                🖨️ Print
+              </a>
+              <a href="/drafts-1099/{{ driver.id }}/pdf-week/{{ w.week_num }}?year={{ year }}" class="btn btn-sm btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; text-decoration: none; border-radius: 4px; font-weight: 600;" title="Download Week {{ w.week_num }} PDF">
+                📥 PDF
+              </a>
+              <button type="button" onclick="email1099WeekViaDevice('{{ w.week_num }}', this)" class="btn btn-sm btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; background: #0B2545; color: white; border: none; border-radius: 4px; font-weight: 600; cursor: pointer;" title="Attach Week {{ w.week_num }} Voucher PDF in Device Email App">
+                  📧
+                </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot style="position: sticky; bottom: 0; background: #E2E8F0; font-weight: bold;">
+          <tr>
+            <td colspan="3">TOTAL FOR YEAR</td>
+            <td class="text-right" style="color: #065F46; font-size: 1.05rem;">${{ "{:,.2f}".format(total_amount_paid|float) }}</td>
+            <td class="text-right" style="color: #065F46; font-size: 1.05rem;">${{ "{:,.2f}".format(total_amount_paid|float) }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- View 2: 12-Month Yearly Report -->
+<div id="view-yearly" class="card" style="margin-bottom: 2rem; display: none;">
+  <div class="card-header" style="background: #1D4E89; color: white;">
+    <span class="card-title" style="color: white;">{{ driver.full_name|upper }} — YEARLY REPORT ({{ year }})</span>
+  </div>
+  <div class="card-body" style="padding: 0;">
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr style="background: #F1F5F9;">
+            <th>Month</th>
+            <th class="text-right">Total Paid</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in months %}
+          <tr {% if m.total_paid > 0 %}style="background: #F0FDF4; font-weight: 600;"{% endif %}>
+            <td>{{ m.month_name }}</td>
+            <td class="text-right">
+              {% if m.total_paid > 0 %}
+                <span style="color: #065F46; font-weight: bold;">${{ "{:,.2f}".format(m.total_paid|float) }}</span>
+              {% else %}
+                <span style="color: #94A3B8;">$0.00</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr style="background: #E2E8F0; font-weight: bold; border-top: 2px solid #0B2545;">
+            <td>TOTAL FOR YEAR</td>
+            <td class="text-right" style="font-size: 1.15rem; color: #065F46;">
+              ${{ "{:,.2f}".format(total_amount_paid|float) }}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Record New Payment -->
+<div id="addPaymentModal" class="qr-modal-overlay">
+  <div class="qr-modal" style="text-align: left; max-width: 480px;">
+    <button class="qr-close-btn" onclick="closeAddPaymentModal()">&times;</button>
+    <h3 style="color: #0B2545; margin: 0 0 1rem 0;">Record Payment &bull; {{ driver.full_name }}</h3>
+    
+    <form method="POST" action="/drafts-1099/payment/new">
+      <input type="hidden" name="driver_id" value="{{ driver.id }}">
+      <input type="hidden" name="year" value="{{ year }}">
+
+      <div class="form-group">
+        <label class="form-label">Payment Date</label>
+        <input type="date" name="payment_date" class="form-control" required value="2026-09-18">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Tractor #</label>
+        <input type="text" name="tractor_number" class="form-control" value="{{ driver.tractor_number or '17' }}">
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+        <div class="form-group">
+          <label class="form-label">Base Payment ($)</label>
+          <input type="number" step="0.01" name="base_payment" id="modal_base_payment" class="form-control" value="{{ '{:.2f}'.format(driver.recurring_payment_amount|float) if driver and driver.recurring_payment_amount and driver.recurring_payment_amount > 0 else '2800.00' }}" required oninput="calcTotal()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Bonus ($)</label>
+          <input type="number" step="0.01" name="bonus" id="modal_bonus" class="form-control" value="0.00" oninput="calcTotal()">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Total Amount Paid ($)</label>
+        <input type="number" step="0.01" name="amount_paid" id="modal_amount_paid" class="form-control" value="{{ '{:.2f}'.format(driver.recurring_payment_amount|float) if driver and driver.recurring_payment_amount and driver.recurring_payment_amount > 0 else '2800.00' }}" required readonly style="background: #F1F5F9; font-weight: bold; color: #065F46;">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Notes</label>
+        <input type="text" name="notes" class="form-control" value="This payment is not include Truck expenses">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+        <button type="button" class="btn btn-secondary" onclick="closeAddPaymentModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Payment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Edit Existing Payment -->
+<div id="editPaymentModal" class="qr-modal-overlay">
+  <div class="qr-modal" style="text-align: left; max-width: 480px;">
+    <button class="qr-close-btn" onclick="closeEditPaymentModal()">&times;</button>
+    <h3 style="color: #0B2545; margin: 0 0 1rem 0;">Edit Payment &bull; {{ driver.full_name }}</h3>
+    
+    <form id="editPaymentForm" method="POST" action="">
+      <input type="hidden" name="driver_id" value="{{ driver.id }}">
+      <input type="hidden" name="year" value="{{ year }}">
+
+      <div class="form-group">
+        <label class="form-label">Payment Date</label>
+        <input type="date" name="payment_date" id="edit_modal_payment_date" class="form-control" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Tractor #</label>
+        <input type="text" name="tractor_number" id="edit_modal_tractor_number" class="form-control">
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+        <div class="form-group">
+          <label class="form-label">Base Payment ($)</label>
+          <input type="number" step="0.01" name="base_payment" id="edit_modal_base_payment" class="form-control" required oninput="calcEditTotal()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Bonus ($)</label>
+          <input type="number" step="0.01" name="bonus" id="edit_modal_bonus" class="form-control" oninput="calcEditTotal()">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Total Amount Paid ($)</label>
+        <input type="number" step="0.01" name="amount_paid" id="edit_modal_amount_paid" class="form-control" required readonly style="background: #F1F5F9; font-weight: bold; color: #065F46;">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Notes</label>
+        <input type="text" name="notes" id="edit_modal_notes" class="form-control">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+        <button type="button" class="btn btn-secondary" onclick="closeEditPaymentModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update Payment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endif %}
+
+<script>
+  function switchView(tab) {
+    const weeklyEl = document.getElementById('view-weekly');
+    const yearlyEl = document.getElementById('view-yearly');
+    const btnWeekly = document.getElementById('tab-btn-weekly');
+    const btnYearly = document.getElementById('tab-btn-yearly');
+    if (!weeklyEl || !yearlyEl) return;
+
+    if (tab === 'weekly') {
+      weeklyEl.style.display = 'block';
+      yearlyEl.style.display = 'none';
+      if (btnWeekly) { btnWeekly.style.background = '#0B2545'; btnWeekly.style.color = '#FFFFFF'; }
+      if (btnYearly) { btnYearly.style.background = '#E2E8F0'; btnYearly.style.color = '#0B2545'; }
+    } else {
+      weeklyEl.style.display = 'none';
+      yearlyEl.style.display = 'block';
+      if (btnYearly) { btnYearly.style.background = '#0B2545'; btnYearly.style.color = '#FFFFFF'; }
+      if (btnWeekly) { btnWeekly.style.background = '#E2E8F0'; btnWeekly.style.color = '#0B2545'; }
+    }
+  }
+
+  function openAddPaymentModal() {
+    const modal = document.getElementById('addPaymentModal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function closeAddPaymentModal() {
+    const modal = document.getElementById('addPaymentModal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function calcTotal() {
+    const base = parseFloat(document.getElementById('modal_base_payment')?.value) || 0;
+    const bonus = parseFloat(document.getElementById('modal_bonus')?.value) || 0;
+    const totalEl = document.getElementById('modal_amount_paid');
+    if (totalEl) totalEl.value = (base + bonus).toFixed(2);
+  }
+
+  function openEditPaymentModal(id, date, tractor, base, bonus, total, notes) {
+    const form = document.getElementById('editPaymentForm');
+    if (!form) return;
+    form.action = '/drafts-1099/payment/' + id + '/edit';
+    const dateEl = document.getElementById('edit_modal_payment_date');
+    const tracEl = document.getElementById('edit_modal_tractor_number');
+    const baseEl = document.getElementById('edit_modal_base_payment');
+    const bonEl = document.getElementById('edit_modal_bonus');
+    const totEl = document.getElementById('edit_modal_amount_paid');
+    const notEl = document.getElementById('edit_modal_notes');
+    if (dateEl) dateEl.value = date;
+    if (tracEl) tracEl.value = tractor;
+    if (baseEl) baseEl.value = parseFloat(base).toFixed(2);
+    if (bonEl) bonEl.value = parseFloat(bonus).toFixed(2);
+    if (totEl) totEl.value = parseFloat(total).toFixed(2);
+    if (notEl) notEl.value = notes;
+    const modal = document.getElementById('editPaymentModal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function closeEditPaymentModal() {
+    const modal = document.getElementById('editPaymentModal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function calcEditTotal() {
+    const base = parseFloat(document.getElementById('edit_modal_base_payment')?.value) || 0;
+    const bonus = parseFloat(document.getElementById('edit_modal_bonus')?.value) || 0;
+    const totEl = document.getElementById('edit_modal_amount_paid');
+    if (totEl) totEl.value = (base + bonus).toFixed(2);
+  }
+
+  function printSingleSelectedWeek() {
+    const sel = document.getElementById('singleWeekSelect');
+    if (!sel) return;
+    const weekNum = sel.value;
+    const driverId = '{{ driver.id if driver else "" }}';
+    const year = '{{ year }}';
+    if (driverId) {
+      window.open('/drafts-1099/' + driverId + '/print-week/' + weekNum + '?year=' + year, '_blank');
+    }
+  }
+
+  function downloadSingleSelectedWeekPdf() {
+    const sel = document.getElementById('singleWeekSelect');
+    if (!sel) return;
+    const weekNum = sel.value;
+    const driverId = '{{ driver.id if driver else "" }}';
+    const year = '{{ year }}';
+    if (driverId) {
+      openPdfPreviewModal('/drafts-1099/' + driverId + '/pdf-week/' + weekNum + '?year=' + year, 'Week ' + weekNum + ' (' + year + ') Voucher');
+    }
+  }
+
+  
+  function email1099StatementViaDevice(btn) {
+    const driverId = '{{ driver.id if driver else "" }}';
+    const year = '{{ year }}';
+    const driverName = '{{ driver.full_name|e if driver else "" }}';
+    const toEmail = '{{ driver.email|e if driver and driver.email else "" }}';
+    const totalPaid = '{{ "{:,.2f}".format(total_amount_paid|float) if total_amount_paid is defined else "0.00" }}';
+    const pdfUrl = `/drafts-1099/${driverId}/pdf?year=${year}`;
+    const filename = `1099_Statement_${driverName.replace(/[^a-zA-Z0-9]/g, '_')}_${year}.pdf`;
+    const subject = `Sara Express LLC - ${year} 1099 Statement - ${driverName}`;
+    const body = `Dear ${driverName},\n\nPlease find attached your ${year} 1099 payment statement from Sara Express LLC.\n\nTotal Paid (${year}): $${totalPaid}\n\nBest regards,\nSara Express LLC`;
+    sendEmailViaDeviceApp({ pdfUrl, filename, toEmail, subject, body, btnEl: btn });
+  }
+
+  function email1099WeekViaDevice(weekNum, btn) {
+    const driverId = '{{ driver.id if driver else "" }}';
+    const year = '{{ year }}';
+    const driverName = '{{ driver.full_name|e if driver else "" }}';
+    const toEmail = '{{ driver.email|e if driver and driver.email else "" }}';
+    const pdfUrl = `/drafts-1099/${driverId}/pdf-week/${weekNum}?year=${year}`;
+    const filename = `1099_Week_${weekNum}_${year}_${driverName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+    const subject = `Sara Express LLC - Week ${weekNum} (${year}) 1099 Pay Voucher - ${driverName}`;
+    const body = `Dear ${driverName},\n\nPlease find attached your Week ${weekNum} (${year}) 1099 payment voucher from Sara Express LLC.\n\nBest regards,\nSara Express LLC`;
+    sendEmailViaDeviceApp({ pdfUrl, filename, toEmail, subject, body, btnEl: btn });
+  }
+
+  function emailSingleSelectedWeek() {
+    const sel = document.getElementById('singleWeekSelect');
+    if (!sel) return;
+    email1099WeekViaDevice(sel.value, null);
+  }
+
+  function openAddPaymentModalForDate(dateStr) {
+    openAddPaymentModal();
+    const dateInput = document.querySelector('#addPaymentModal input[name="payment_date"]');
+    if (dateInput && dateStr) {
+      dateInput.value = dateStr;
+    }
+  }
+
+  const weekPaymentsMap = {
+    {% for w in weeks %}
+      {% if w.payments %}
+        "{{ w.week_num }}": {
+          id: "{{ w.payments[0].id }}",
+          date: "{{ w.payments[0].payment_date }}",
+          tractor: "{{ w.payments[0].tractor_number or '' }}",
+          base: "{{ w.payments[0].base_payment }}",
+          bonus: "{{ w.payments[0].bonus }}",
+          total: "{{ w.payments[0].amount_paid }}",
+          notes: `{{ (w.payments[0].notes or '')|replace('`', '') }}`
+        },
+      {% endif %}
+    {% endfor %}
+  };
+
+  const weekDatesMap = {
+    {% for w in weeks %}
+      "{{ w.week_num }}": "{{ w.week_start }}",
+    {% endfor %}
+  };
+
+  function editSingleSelectedWeek() {
+    const sel = document.getElementById('singleWeekSelect');
+    if (!sel) return;
+    const weekNum = sel.value;
+    if (weekPaymentsMap[weekNum]) {
+      const p = weekPaymentsMap[weekNum];
+      openEditPaymentModal(p.id, p.date, p.tractor, p.base, p.bonus, p.total, p.notes);
+    } else if (weekDatesMap[weekNum]) {
+      openAddPaymentModalForDate(weekDatesMap[weekNum]);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const editWeek = urlParams.get('edit_week');
+    if (editWeek && weekPaymentsMap[editWeek]) {
+      const p = weekPaymentsMap[editWeek];
+      openEditPaymentModal(p.id, p.date, p.tractor, p.base, p.bonus, p.total, p.notes);
+    } else if (editWeek && weekDatesMap[editWeek]) {
+      openAddPaymentModalForDate(weekDatesMap[editWeek]);
+    }
+  });
+</script>
+{% endblock %}

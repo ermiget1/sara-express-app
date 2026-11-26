@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Sara Express LLC Settlement Software</title>
+  <link rel="stylesheet" href="/static/style.css?v=tranware_2026">
+  
+  <!-- OpenGraph & Social Media Link Previews (WhatsApp, iMessage, Facebook) -->
+  <meta property="og:title" content="Sara Express LLC - Driver Settlements">
+  <meta property="og:description" content="Sara Express LLC Driver Settlement Management System">
+  <meta property="og:image" content="https://sara-express-app.onrender.com/static/icon-512.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:image" content="https://sara-express-app.onrender.com/static/icon-512.png">
+
+  <!-- PWA & Chrome App Support -->
+  <link rel="manifest" href="/static/manifest.json?v=2">
+  <meta name="theme-color" content="#0B2545">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sara Express LLC">
+  <link rel="apple-touch-icon" href="/static/icon-192.png?v=2">
+  <link rel="apple-touch-icon-precomposed" href="/static/icon-192.png?v=2">
+  <link rel="icon" type="image/png" href="/static/icon-192.png?v=2">
+
+    <!-- Modern Typography Fonts (Google Fonts) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 20%, #173E6D 0%, #0A192F 65%, #050E1A 100%);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 1.5rem;
+      position: relative;
+    }
+    body::before {
+      content: "";
+      position: absolute;
+      width: 480px;
+      height: 480px;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.18) 0%, rgba(37, 99, 235, 0) 70%);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .login-card {
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      border-radius: 18px;
+      padding: 2.75rem 2.25rem;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.2);
+      text-align: center;
+      position: relative;
+      z-index: 10;
+    }
+    .login-logo {
+      height: 72px;
+      margin-bottom: 1.25rem;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1));
+    }
+    .install-banner {
+      display: none;
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-bottom: 1.5rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <img src="/static/logo.png" alt="Sara Express LLC Logo" class="login-logo" onerror="this.style.display='none'">
+    <h2 style="color: #0B2545; font-size: 1.4rem; margin-bottom: 0.25rem; font-weight: 700;">Sara Express LLC</h2>
+    <p style="color: #64748B; font-size: 0.85rem; margin-bottom: 1.5rem;">Driver Settlement Management System</p>
+
+    <!-- Chrome Install Banner -->
+    <div id="login-install-banner" class="install-banner">
+      <div style="font-size: 0.85rem; color: #065F46; font-weight: 600; margin-bottom: 0.4rem;">
+        Install on this Chromebook / Computer:
+      </div>
+      <button id="login-install-btn" type="button" class="btn btn-sm" style="background: #10B981; color: white; border: none; font-weight: 600; padding: 0.4rem 1rem; border-radius: 4px; cursor: pointer;">
+        📥 Install App to Chrome
+      </button>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-danger" style="text-align: left; margin-bottom: 1rem;">
+      {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="POST" action="/login" style="text-align: left;">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input type="text" name="username" class="form-control" required autofocus placeholder="e.g. admin">
+      </div>
+      <div class="form-group" style="margin-top: 1rem;">
+        <label class="form-label">Password</label>
+        <input type="password" name="password" class="form-control" required placeholder="Enter password">
+      </div>
+      <div style="margin-top: 1.5rem;">
+        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 0.75rem; font-weight: 600;">
+          Sign In
+        </button>
+      </div>
+    </form>
+
+    <div style="margin-top: 1.5rem; font-size: 0.78rem; color: #94A3B8; border-top: 1px solid #E2E8F0; padding-top: 1rem;">
+      Authorized personnel only &bull; City, State ZIP
+    </div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+      });
+    }
+
+    let deferredPrompt;
+    const banner = document.getElementById('login-install-banner');
+    const btn = document.getElementById('login-install-btn');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (banner) banner.style.display = 'block';
+    });
+
+    if (btn) {
+      btn.addEventListener('click', async () => {
+        if (!deferredPrompt) {
+          alert('To install in Chrome:\nClick the 3 dots (⋮) in the top-right corner of Chrome -> "Save and share" -> "Install Sara Express LLC Settlements".');
+          return;
+        }
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          banner.style.display = 'none';
+        }
+        deferredPrompt = null;
+      });
+    }
+  </script>
+</body>
+</html>
