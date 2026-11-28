@@ -317,10 +317,11 @@ def generate_settlement_pdf(settlement_data: dict, output_stream):
             else:
                 base = float(d.get("base_amount") or d.get("amount") or 0)
                 desc += f" ({pct:g}% of ${base:,.2f})"
+        note_txt = str(d.get("note") or "").strip()
         ded_rows.append([
             Paragraph(desc, cell_text),
             Paragraph(str(d.get("category","")), cell_text),
-            Paragraph(str(d.get("category","")), cell_text),
+            Paragraph(note_txt, cell_text),
             Paragraph(fmt_date(d.get("deduction_date")), cell_text),
             Paragraph(fmt_neg(d.get("amount", 0)), cell_right)
         ])

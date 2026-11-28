@@ -690,8 +690,8 @@
       const dedsHtml = deds.length === 0
         ? '<p style="color:#64748B;font-size:0.85rem;">No deductions recorded.</p>'
         : `<table class="data-table" style="width:100%;font-size:0.85rem;">
-            <thead><tr><th>Description</th><th>Category</th><th style="text-align:right;">Amount</th></tr></thead>
-            <tbody>${deds.map(d => `<tr><td>${escapeHtml(d.description)}</td><td>${escapeHtml(d.category)}</td><td style="text-align:right;color:#DC2626;">-${fmtMoney(d.amount)}</td></tr>`).join('')}</tbody>
+            <thead><tr><th>Description</th><th>Category</th><th>Note</th><th style="text-align:right;">Amount</th></tr></thead>
+            <tbody>${deds.map(d => `<tr><td>${escapeHtml(d.description)}</td><td>${escapeHtml(d.category)}</td><td>${escapeHtml(d.note || '-')}</td><td style="text-align:right;color:#DC2626;">-${fmtMoney(d.amount)}</td></tr>`).join('')}</tbody>
           </table>`;
 
       document.getElementById('det-body').innerHTML = `

@@ -378,8 +378,8 @@
         {% for d in deductions %}
         <tr>
           <td style="width: 44%;">{{ d.description }}{% if d.percentage and d.percentage|float > 0 %}{% if d.category == 'Dispatch Fee' %} ({{ "%g"|format(d.percentage|float) }}% of gross){% else %} ({{ "%g"|format(d.percentage|float) }}% of ${{ "{:,.2f}".format((d.base_amount if (d.base_amount and d.base_amount|float > 0) else d.amount)|float) }}){% endif %}{% endif %}</td>
-          <td style="width: 20%;">{{ d.category }}</td>
-          <td style="width: 14%;">{{ d.category }}</td>
+          <td style="width: 18%;">{{ d.category }}</td>
+          <td style="width: 16%;">{{ d.note or '' }}</td>
           <td style="width: 12%;">{{ d.deduction_date|us_date }}</td>
           <td style="width: 10%;" class="text-right">-{{ d.amount|num }}</td>
         </tr>
