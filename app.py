@@ -2854,90 +2854,89 @@ async def api_restore_from_device(request: Request, user: dict = Depends(require
 
         conn = get_db()
         with conn:
+            col_cache = {}
+
+            def _get_cols(tbl):
+                if tbl in col_cache:
+                    return col_cache[tbl]
+                if USE_POSTGRES:
+                    rows = conn.execute(
+                        "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ?",
+                        (tbl,)
+                    ).fetchall()
+                    cols = {r["column_name"] for r in rows}
+                else:
+                    rows = conn.execute(f"PRAGMA table_info({tbl})").fetchall()
+                    cols = {r["name"] for r in rows}
+                col_cache[tbl] = cols
+                return cols
+
+            def _upsert_row(tbl, row_dict, defaults=None):
+                cols = _get_cols(tbl)
+                merged = {}
+                for k, v in (defaults or {}).items():
+                    if k in cols:
+                        merged[k] = v
+                for k, v in (row_dict or {}).items():
+                    if k in cols:
+                        merged[k] = v
+                if not merged:
+                    return
+                use_cols = list(merged.keys())
+                placeholders = ", ".join(["?"] * len(use_cols))
+                col_list = ", ".join(use_cols)
+                vals = tuple(merged[c] for c in use_cols)
+                conn.execute(f"INSERT OR REPLACE INTO {tbl} ({col_list}) VALUES ({placeholders})", vals)
+
             for k, v in settings.items():
                 conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (k, str(v)))
 
             for d in drivers:
-                conn.execute("""
-                    INSERT OR REPLACE INTO drivers (
-                        id, driver_code, full_name, address, city, state, zip_code,
-                        phone, email, tractor_number, default_percentage, payment_method,
-                        start_date, is_active, payment_frequency, recurring_payment_amount,
-                        recurring_eld_frequency, recurring_eld_amount,
-                        recurring_ifta_frequency, recurring_ifta_amount,
-                        recurring_insurance_frequency, recurring_insurance_amount,
-                        operator_type, operator_percentage
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    d.get("id"), d.get("driver_code"), d.get("full_name"), d.get("address"),
-                    d.get("city"), d.get("state"), d.get("zip_code"), d.get("phone"),
-                    d.get("email"), d.get("tractor_number"), d.get("default_percentage", 88.0),
-                    d.get("payment_method", "ACH"), d.get("start_date"), d.get("is_active", 1),
-                    d.get("payment_frequency", "Weekly"), d.get("recurring_payment_amount", 0.0),
-                    d.get("recurring_eld_frequency", "None"), d.get("recurring_eld_amount", 0.0),
-                    d.get("recurring_ifta_frequency", "None"), d.get("recurring_ifta_amount", 0.0),
-                    d.get("recurring_insurance_frequency", "None"), d.get("recurring_insurance_amount", 0.0),
-                    d.get("operator_type", "Owner Operator"), d.get("operator_percentage", 0.0)
-                ))
+                _upsert_row("drivers", d, {
+                    "default_percentage": 88.0,
+                    "payment_method": "ACH",
+                    "is_active": 1,
+                    "operator_type": "Owner Operator",
+                    "operator_percentage": 0.0,
+                })
 
             for s in settlements:
-                conn.execute("""
-                    INSERT OR REPLACE INTO settlements (
-                        id, settlement_number, driver_id, period_start_date, period_end_date,
-                        settlement_date, payment_method, driver_address, driver_city,
-                        driver_state, driver_zip, tractor_number, settlement_percentage,
-                        status, total_loads, total_miles, gross_freight,
-                        gross_driver_earnings, total_deductions, net_settlement,
-                        payment_date, payment_reference, operator_type, operator_percentage
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    s.get("id"), s.get("settlement_number"), s.get("driver_id"),
-                    s.get("period_start_date"), s.get("period_end_date"), s.get("settlement_date"),
-                    s.get("payment_method", "ACH"), s.get("driver_address"), s.get("driver_city"),
-                    s.get("driver_state"), s.get("driver_zip"), s.get("tractor_number"),
-                    s.get("settlement_percentage", 88.0), s.get("status", "Draft"),
-                    s.get("total_loads", 0), s.get("total_miles", 0), s.get("gross_freight", "0.00"),
-                    s.get("gross_driver_earnings", "0.00"), s.get("total_deductions", "0.00"),
-                    s.get("net_settlement", "0.00"), s.get("payment_date"), s.get("payment_reference"),
-                    s.get("operator_type", "Owner Operator"), s.get("operator_percentage", 0.0)
-                ))
+                _upsert_row("settlements", s, {
+                    "payment_method": "ACH",
+                    "settlement_percentage": 88.0,
+                    "status": "Draft",
+                    "total_loads": 0,
+                    "total_miles": 0,
+                    "gross_freight": "0.00",
+                    "gross_driver_earnings": "0.00",
+                    "total_deductions": "0.00",
+                    "net_settlement": "0.00",
+                    "operator_type": "Owner Operator",
+                    "operator_percentage": 0.0,
+                })
 
             for l in loads:
-                conn.execute("""
-                    INSERT OR REPLACE INTO settlement_loads (
-                        id, settlement_id, load_number, origin, destination, miles,
-                        tractor, ship_date, gross_freight, driver_percentage, driver_earnings
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    l.get("id"), l.get("settlement_id"), l.get("load_number"), l.get("origin"),
-                    l.get("destination"), l.get("miles", 0), l.get("tractor"), l.get("ship_date"),
-                    l.get("gross_freight", "0.00"), l.get("driver_percentage", 88.0),
-                    l.get("driver_earnings", "0.00")
-                ))
+                _upsert_row("settlement_loads", l, {
+                    "miles": 0,
+                    "gross_freight": "0.00",
+                    "driver_percentage": 88.0,
+                    "driver_earnings": "0.00",
+                })
 
             for ded in deductions:
-                conn.execute("""
-                    INSERT OR REPLACE INTO settlement_deductions (
-                        id, settlement_id, description, category, deduction_date, amount, note, percentage, base_amount
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    ded.get("id"), ded.get("settlement_id"), ded.get("description"),
-                    ded.get("category"), ded.get("deduction_date"), ded.get("amount", "0.00"),
-                    ded.get("note"), ded.get("percentage", 0.0), ded.get("base_amount", ded.get("amount", "0.00"))
-                ))
+                _upsert_row("settlement_deductions", ded, {
+                    "amount": "0.00",
+                    "percentage": 0.0,
+                    "base_amount": ded.get("amount", "0.00"),
+                })
 
             for p in payments:
-                conn.execute("""
-                    INSERT OR REPLACE INTO settlement_1099_payments (
-                        id, driver_id, payment_date, tractor_number, base_payment,
-                        bonus, amount_paid, notes, pay_year
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    p.get("id"), p.get("driver_id"), p.get("payment_date"),
-                    p.get("tractor_number"), p.get("base_payment", "0.00"),
-                    p.get("bonus", "0.00"), p.get("amount_paid", "0.00"),
-                    p.get("notes"), p.get("pay_year", 2026)
-                ))
+                _upsert_row("settlement_1099_payments", p, {
+                    "base_payment": "0.00",
+                    "bonus": "0.00",
+                    "amount_paid": "0.00",
+                    "pay_year": 2026,
+                })
 
             if USE_POSTGRES:
                 for tbl in ("drivers", "settlements", "settlement_loads", "settlement_deductions", "settlement_1099_payments"):
