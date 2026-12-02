@@ -2886,10 +2886,26 @@ async def api_restore_from_device(request: Request, user: dict = Depends(require
                 placeholders = ", ".join(["?"] * len(use_cols))
                 col_list = ", ".join(use_cols)
                 vals = tuple(merged[c] for c in use_cols)
-                conn.execute(f"INSERT OR REPLACE INTO {tbl} ({col_list}) VALUES ({placeholders})", vals)
+                if USE_POSTGRES:
+                    conflict_col = "key" if tbl == "settings" else "id"
+                    update_cols = [c for c in use_cols if c != conflict_col]
+                    if update_cols:
+                        set_clause = ", ".join(f"{c} = EXCLUDED.{c}" for c in update_cols)
+                        sql = f"INSERT INTO {tbl} ({col_list}) VALUES ({placeholders}) ON CONFLICT ({conflict_col}) DO UPDATE SET {set_clause}"
+                    else:
+                        sql = f"INSERT INTO {tbl} ({col_list}) VALUES ({placeholders}) ON CONFLICT ({conflict_col}) DO NOTHING"
+                    conn.execute(sql, vals)
+                else:
+                    conn.execute(f"INSERT OR REPLACE INTO {tbl} ({col_list}) VALUES ({placeholders})", vals)
 
             for k, v in settings.items():
-                conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (k, str(v)))
+                if USE_POSTGRES:
+                    conn.execute(
+                        "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                        (k, str(v))
+                    )
+                else:
+                    conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (k, str(v)))
 
             for d in drivers:
                 _upsert_row("drivers", d, {
