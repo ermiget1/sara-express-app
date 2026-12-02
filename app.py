@@ -2843,6 +2843,7 @@ def api_sync_data(user: dict = Depends(require_auth)):
 @app.post("/api/restore-from-device")
 async def api_restore_from_device(request: Request, user: dict = Depends(require_auth)):
     try:
+        from database import USE_POSTGRES
         payload = await request.json()
         drivers = payload.get("drivers", [])
         settlements = payload.get("settlements", [])
@@ -2861,13 +2862,22 @@ async def api_restore_from_device(request: Request, user: dict = Depends(require
                     INSERT OR REPLACE INTO drivers (
                         id, driver_code, full_name, address, city, state, zip_code,
                         phone, email, tractor_number, default_percentage, payment_method,
-                        start_date, is_active
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        start_date, is_active, payment_frequency, recurring_payment_amount,
+                        recurring_eld_frequency, recurring_eld_amount,
+                        recurring_ifta_frequency, recurring_ifta_amount,
+                        recurring_insurance_frequency, recurring_insurance_amount,
+                        operator_type, operator_percentage
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     d.get("id"), d.get("driver_code"), d.get("full_name"), d.get("address"),
                     d.get("city"), d.get("state"), d.get("zip_code"), d.get("phone"),
                     d.get("email"), d.get("tractor_number"), d.get("default_percentage", 88.0),
-                    d.get("payment_method", "ACH"), d.get("start_date"), d.get("is_active", 1)
+                    d.get("payment_method", "ACH"), d.get("start_date"), d.get("is_active", 1),
+                    d.get("payment_frequency", "Weekly"), d.get("recurring_payment_amount", 0.0),
+                    d.get("recurring_eld_frequency", "None"), d.get("recurring_eld_amount", 0.0),
+                    d.get("recurring_ifta_frequency", "None"), d.get("recurring_ifta_amount", 0.0),
+                    d.get("recurring_insurance_frequency", "None"), d.get("recurring_insurance_amount", 0.0),
+                    d.get("operator_type", "Owner Operator"), d.get("operator_percentage", 0.0)
                 ))
 
             for s in settlements:
@@ -2878,8 +2888,8 @@ async def api_restore_from_device(request: Request, user: dict = Depends(require
                         driver_state, driver_zip, tractor_number, settlement_percentage,
                         status, total_loads, total_miles, gross_freight,
                         gross_driver_earnings, total_deductions, net_settlement,
-                        payment_date, payment_reference
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        payment_date, payment_reference, operator_type, operator_percentage
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     s.get("id"), s.get("settlement_number"), s.get("driver_id"),
                     s.get("period_start_date"), s.get("period_end_date"), s.get("settlement_date"),
@@ -2888,7 +2898,8 @@ async def api_restore_from_device(request: Request, user: dict = Depends(require
                     s.get("settlement_percentage", 88.0), s.get("status", "Draft"),
                     s.get("total_loads", 0), s.get("total_miles", 0), s.get("gross_freight", "0.00"),
                     s.get("gross_driver_earnings", "0.00"), s.get("total_deductions", "0.00"),
-                    s.get("net_settlement", "0.00"), s.get("payment_date"), s.get("payment_reference")
+                    s.get("net_settlement", "0.00"), s.get("payment_date"), s.get("payment_reference"),
+                    s.get("operator_type", "Owner Operator"), s.get("operator_percentage", 0.0)
                 ))
 
             for l in loads:
@@ -2907,12 +2918,12 @@ async def api_restore_from_device(request: Request, user: dict = Depends(require
             for ded in deductions:
                 conn.execute("""
                     INSERT OR REPLACE INTO settlement_deductions (
-                        id, settlement_id, description, category, deduction_date, amount, note
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                        id, settlement_id, description, category, deduction_date, amount, note, percentage, base_amount
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     ded.get("id"), ded.get("settlement_id"), ded.get("description"),
                     ded.get("category"), ded.get("deduction_date"), ded.get("amount", "0.00"),
-                    ded.get("note")
+                    ded.get("note"), ded.get("percentage", 0.0), ded.get("base_amount", ded.get("amount", "0.00"))
                 ))
 
             for p in payments:
@@ -2928,6 +2939,12 @@ async def api_restore_from_device(request: Request, user: dict = Depends(require
                     p.get("notes"), p.get("pay_year", 2026)
                 ))
 
+            if USE_POSTGRES:
+                for tbl in ("drivers", "settlements", "settlement_loads", "settlement_deductions", "settlement_1099_payments"):
+                    conn.execute(
+                        f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), COALESCE((SELECT MAX(id) FROM {tbl}), 1), true)"
+                    )
+
             conn.execute(
                 "INSERT INTO audit_logs (action, details) VALUES (?, ?)",
                 ("DEVICE_RESTORE", f"Restored {len(drivers)} drivers, {len(settlements)} settlements from device backup")
@@ -2936,7 +2953,6 @@ async def api_restore_from_device(request: Request, user: dict = Depends(require
         return {"status": "success", "message": f"Successfully restored data ({len(drivers)} drivers, {len(settlements)} settlements) into server"}
     except Exception as e:
         return {"status": "error", "message": str(e)}
-
 
 
 @app.post("/api/offline-sync")
