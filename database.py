@@ -330,8 +330,8 @@ def _migrate_sqlite_to_postgres(pg_conn):
             ded = dict(r)
             pg_conn.execute("""
                 INSERT INTO settlement_deductions (
-                    id, settlement_id, description, category, deduction_date, base_amount, amount, note, percentage
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    id, settlement_id, description, category, deduction_date, base_amount, amount, note, percentage, deduct_from_driver_income
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (id) DO NOTHING
             """, (
                 ded.get("id"), ded.get("settlement_id"), ded.get("description"),
@@ -339,7 +339,8 @@ def _migrate_sqlite_to_postgres(pg_conn):
                 ded.get("base_amount") or ded.get("amount", "0.00"),
                 ded.get("amount", "0.00"),
                 ded.get("note"),
-                ded.get("percentage", 0.0)
+                ded.get("percentage", 0.0),
+                int(ded.get("deduct_from_driver_income") or 0)
             ))
 
         # Copy 1099 payments
@@ -408,11 +409,12 @@ def _migrate_driver_columns(conn):
 
 
 def _migrate_deduction_columns(conn):
-    """Adds settlement_deductions.percentage and base_amount if missing, with backfill."""
+    """Adds settlement_deductions.percentage, base_amount, and deduct_from_driver_income if missing, with backfill."""
     try:
         if USE_POSTGRES:
             conn.execute("ALTER TABLE settlement_deductions ADD COLUMN IF NOT EXISTS percentage REAL DEFAULT 0")
             conn.execute("ALTER TABLE settlement_deductions ADD COLUMN IF NOT EXISTS base_amount TEXT NOT NULL DEFAULT '0.00'")
+            conn.execute("ALTER TABLE settlement_deductions ADD COLUMN IF NOT EXISTS deduct_from_driver_income INTEGER NOT NULL DEFAULT 0")
             conn.execute("UPDATE settlement_deductions SET base_amount = amount WHERE base_amount = '0.00' OR base_amount IS NULL OR base_amount = ''")
         else:
             cur = conn.cursor()
@@ -422,9 +424,11 @@ def _migrate_deduction_columns(conn):
                 conn.execute("ALTER TABLE settlement_deductions ADD COLUMN percentage REAL DEFAULT 0")
             if "base_amount" not in cols:
                 conn.execute("ALTER TABLE settlement_deductions ADD COLUMN base_amount TEXT NOT NULL DEFAULT '0.00'")
+            if "deduct_from_driver_income" not in cols:
+                conn.execute("ALTER TABLE settlement_deductions ADD COLUMN deduct_from_driver_income INTEGER NOT NULL DEFAULT 0")
             conn.execute("UPDATE settlement_deductions SET base_amount = amount WHERE base_amount = '0.00' OR base_amount IS NULL OR base_amount = ''")
     except Exception as e:
-        print("Note: deduction percentage/base_amount column migration:", e)
+        print("Note: deduction percentage/base_amount/direct column migration:", e)
 
 
 def _migrate_settlement_columns(conn):
@@ -564,6 +568,7 @@ def init_db():
                 amount TEXT NOT NULL DEFAULT '0.00',
                 note TEXT,
                 percentage REAL DEFAULT 0,
+                deduct_from_driver_income INTEGER NOT NULL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -713,6 +718,7 @@ def init_db():
                 amount TEXT NOT NULL DEFAULT '0.00',
                 note TEXT,
                 percentage REAL DEFAULT 0,
+                deduct_from_driver_income INTEGER NOT NULL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (settlement_id) REFERENCES settlements(id) ON DELETE CASCADE
             );

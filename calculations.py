@@ -102,6 +102,8 @@ def calculate_settlement_totals(
 
     category_subtotals = {cat: Decimal("0.00") for cat in CATEGORIES}
     total_deductions = Decimal("0.00")
+    shared_deductions = Decimal("0.00")
+    direct_driver_deductions = Decimal("0.00")
     calculated_deductions = []
 
     for d in deductions:
@@ -111,6 +113,12 @@ def calculate_settlement_totals(
         except Exception:
             pct_dec = Decimal("0")
         cat = d.get("category") or "Other Deductions"
+
+        raw_direct = d.get("deduct_from_driver_income")
+        is_direct_driver = (
+            raw_direct is True
+            or str(raw_direct or "").strip().lower() in ("1", "true", "on", "yes")
+        )
 
         base_amt = to_decimal(d.get("base_amount"))
         if base_amt <= Decimal("0.00") and d.get("amount"):
@@ -132,33 +140,43 @@ def calculate_settlement_totals(
             cat = "Other Deductions"
         category_subtotals[cat] += amt
         total_deductions += amt
+        if is_direct_driver:
+            direct_driver_deductions += amt
+        else:
+            shared_deductions += amt
         calculated_deductions.append({
             **d,
             "category": cat,
             "base_amount": str(base_amt),
             "percentage": float(pct_dec),
-            "amount": str(amt)
+            "amount": str(amt),
+            "deduct_from_driver_income": 1 if is_direct_driver else 0
         })
 
-    net_before_operator = (total_driver_earnings - total_deductions).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    net_before_operator = (total_driver_earnings - shared_deductions).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     if is_percentage_operator:
         try:
             op_pct = Decimal(str(operator_percentage or 0.0))
         except Exception:
             op_pct = Decimal("0.0")
-        net_settlement = (net_before_operator * (op_pct / Decimal("100"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        operator_share_earnings = (net_before_operator * (op_pct / Decimal("100"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        net_settlement = (operator_share_earnings - direct_driver_deductions).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     else:
         op_pct = Decimal("0.0")
-        net_settlement = net_before_operator
+        operator_share_earnings = net_before_operator
+        net_settlement = (net_before_operator - direct_driver_deductions).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     return {
         "total_loads": total_loads,
         "total_miles": total_miles,
         "gross_freight": str(total_gross_freight),
         "gross_driver_earnings": str(total_driver_earnings),
+        "shared_deductions": str(shared_deductions),
+        "direct_driver_deductions": str(direct_driver_deductions),
         "total_deductions": str(total_deductions),
         "net_before_operator": str(net_before_operator),
+        "operator_share_earnings": str(operator_share_earnings),
         "operator_type": "Percentage Operator" if is_percentage_operator else "Owner Operator",
         "operator_percentage": float(op_pct),
         "net_settlement": str(net_settlement),

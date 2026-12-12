@@ -317,10 +317,13 @@ def generate_settlement_pdf(settlement_data: dict, output_stream):
             else:
                 base = float(d.get("base_amount") or d.get("amount") or 0)
                 desc += f" ({pct:g}% of ${base:,.2f})"
+        cat_txt = str(d.get("category", ""))
+        if d.get("deduct_from_driver_income"):
+            cat_txt += " (Direct)"
         note_txt = str(d.get("note") or "").strip()
         ded_rows.append([
             Paragraph(desc, cell_text),
-            Paragraph(str(d.get("category","")), cell_text),
+            Paragraph(cat_txt, cell_text),
             Paragraph(note_txt, cell_text),
             Paragraph(fmt_date(d.get("deduction_date")), cell_text),
             Paragraph(fmt_neg(d.get("amount", 0)), cell_right)
@@ -396,23 +399,39 @@ def generate_settlement_pdf(settlement_data: dict, output_stream):
         ]
     ]
 
+    direct_ded = to_decimal(s.get("direct_driver_deductions", 0))
+    shared_ded = to_decimal(s.get("shared_deductions", s.get("total_deductions", 0))) if direct_ded > 0 else to_decimal(s.get("total_deductions", 0))
+
     if s.get("operator_type") == "Percentage Operator":
         net_base = s.get("net_before_operator")
         if net_base is None:
-            net_base = to_decimal(s.get("gross_driver_earnings", 0)) - to_decimal(s.get("total_deductions", 0))
+            net_base = to_decimal(s.get("gross_driver_earnings", 0)) - shared_ded
         op_pct = s.get("operator_percentage", 0)
+        op_share_amt = s.get("operator_share_earnings", s.get("net_settlement", 0))
         summary_rows.append([
-            Paragraph("Total Load Earnings − Total Deductions:", cell_text),
+            Paragraph("Total Load Earnings − Shared Deductions:" if direct_ded > 0 else "Total Load Earnings − Total Deductions:", cell_text),
             Paragraph(fmt_amount(net_base), cell_right),
             Paragraph("", cell_right)
         ])
         summary_rows.append([
-            Paragraph("Operator Share Rate:", cell_text),
-            Paragraph(f"{op_pct}%", cell_right),
+            Paragraph(f"Operator Share Rate ({op_pct}%):", cell_text),
+            Paragraph(fmt_amount(op_share_amt), cell_right),
             Paragraph("", cell_right)
         ])
+        if direct_ded > 0:
+            summary_rows.append([
+                Paragraph("<b>Direct Deduction from Driver Income:</b>", cell_bold),
+                Paragraph(f"<b>{fmt_neg(direct_ded)}</b>", cell_right_bold),
+                Paragraph("", cell_right)
+            ])
         grand_total_label = f"<b>Grand Total driver earning ({op_pct}%):</b>"
     else:
+        if direct_ded > 0:
+            summary_rows.append([
+                Paragraph("<b>Direct Deduction from Driver Income (incl. above):</b>", cell_bold),
+                Paragraph(f"<b>{fmt_neg(direct_ded)}</b>", cell_right_bold),
+                Paragraph("", cell_right)
+            ])
         grand_total_label = "<b>Grand Total:</b>"
 
     summary_rows.append([

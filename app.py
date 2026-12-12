@@ -1209,6 +1209,9 @@ def view_settlement(
         "loads": loads,
         "deductions": deductions,
         "net_before_operator": net_before_operator,
+        "shared_deductions": calcs["shared_deductions"],
+        "direct_driver_deductions": calcs["direct_driver_deductions"],
+        "operator_share_earnings": calcs["operator_share_earnings"],
         "ytd": ytd,
         "today_str": date.today().isoformat(),
         "alert_msg": alert_msg,
@@ -1344,6 +1347,7 @@ def add_deduction(
     deduction_date: Optional[str] = Form(None),
     note: Optional[str] = Form(None),
     percentage: Optional[str] = Form(None),
+    deduct_from_driver_income: Optional[str] = Form(None),
     user: dict = Depends(require_auth)
 ):
     try:
@@ -1388,9 +1392,10 @@ def add_deduction(
         conn.close()
         raise HTTPException(status_code=400, detail="Cannot add deductions to finalized or paid settlement")
 
+    direct_flag = 1 if (cat_clean == "Other Deductions" and str(deduct_from_driver_income or "").strip().lower() in ("1", "true", "on", "yes")) else 0
     cur.execute("""
-        INSERT INTO settlement_deductions (settlement_id, description, category, deduction_date, base_amount, amount, note, percentage)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO settlement_deductions (settlement_id, description, category, deduction_date, base_amount, amount, note, percentage, deduct_from_driver_income)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         settlement_id,
         validate_text_length(description, "Description", 100),
@@ -1399,7 +1404,8 @@ def add_deduction(
         str(base_dec),
         str(amt_dec),
         validate_text_length(note, "Note", 200),
-        float(pct_dec)
+        float(pct_dec),
+        direct_flag
     ))
     conn.commit()
     sync_settlement_financials(conn, settlement_id)
@@ -1416,6 +1422,7 @@ def edit_deduction(
     deduction_date: Optional[str] = Form(None),
     note: Optional[str] = Form(None),
     percentage: Optional[str] = Form(None),
+    deduct_from_driver_income: Optional[str] = Form(None),
     user: dict = Depends(require_auth)
 ):
     try:
@@ -1460,9 +1467,10 @@ def edit_deduction(
         conn.close()
         raise HTTPException(status_code=400, detail="Cannot edit deductions on finalized or paid settlement")
 
+    direct_flag = 1 if (cat_clean == "Other Deductions" and str(deduct_from_driver_income or "").strip().lower() in ("1", "true", "on", "yes")) else 0
     cur.execute("""
         UPDATE settlement_deductions
-        SET description = ?, category = ?, deduction_date = ?, base_amount = ?, amount = ?, note = ?, percentage = ?
+        SET description = ?, category = ?, deduction_date = ?, base_amount = ?, amount = ?, note = ?, percentage = ?, deduct_from_driver_income = ?
         WHERE id = ? AND settlement_id = ?
     """, (
         validate_text_length(description, "Description", 100),
@@ -1472,6 +1480,7 @@ def edit_deduction(
         str(amt_dec),
         validate_text_length(note, "Note", 200),
         float(pct_dec),
+        direct_flag,
         deduction_id,
         settlement_id
     ))
@@ -1727,6 +1736,9 @@ def print_settlement_view(request: Request, settlement_id: int, user: dict = Dep
         "loads": loads,
         "deductions": deductions,
         "net_before_operator": net_before_operator,
+        "shared_deductions": calcs["shared_deductions"],
+        "direct_driver_deductions": calcs["direct_driver_deductions"],
+        "operator_share_earnings": calcs["operator_share_earnings"],
         "ytd": ytd
     })
 
@@ -1762,6 +1774,9 @@ def download_settlement_pdf(settlement_id: int, user: dict = Depends(require_aut
     settlement_dict["loads"] = loads
     settlement_dict["deductions"] = deductions
     settlement_dict["net_before_operator"] = net_before_operator
+    settlement_dict["shared_deductions"] = calcs["shared_deductions"]
+    settlement_dict["direct_driver_deductions"] = calcs["direct_driver_deductions"]
+    settlement_dict["operator_share_earnings"] = calcs["operator_share_earnings"]
     settlement_dict["ytd"] = ytd
 
     pdf_buffer = io.BytesIO()
@@ -2944,6 +2959,7 @@ async def api_restore_from_device(request: Request, user: dict = Depends(require
                     "amount": "0.00",
                     "percentage": 0.0,
                     "base_amount": ded.get("amount", "0.00"),
+                    "deduct_from_driver_income": 0,
                 })
 
             for p in payments:
@@ -3125,12 +3141,13 @@ async def api_offline_sync(request: Request, user: dict = Depends(require_auth))
                 cat = validate_text_length(str(d.get("category") or "Other"), "Category", 50)
                 ddate = str(d.get("deduction_date") or settle_date_clean)
                 note = validate_text_length(str(d.get("note") or "Created offline"), "Note", 200)
+                ddirect = 1 if (cat == "Other Deductions" and str(d.get("deduct_from_driver_income") or "").strip().lower() in ("1", "true", "on", "yes")) else 0
                 cur.execute("""
                     INSERT INTO settlement_deductions (
-                        settlement_id, description, category, deduction_date, base_amount, amount, note, percentage
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        settlement_id, description, category, deduction_date, base_amount, amount, note, percentage, deduct_from_driver_income
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    settle_id, desc, cat, ddate, f"{amt:.2f}", f"{amt:.2f}", note, dpct
+                    settle_id, desc, cat, ddate, f"{amt:.2f}", f"{amt:.2f}", note, dpct, ddirect
                 ))
 
             conn.commit()

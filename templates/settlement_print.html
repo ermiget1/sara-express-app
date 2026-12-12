@@ -378,7 +378,7 @@
         {% for d in deductions %}
         <tr>
           <td style="width: 44%;">{{ d.description }}{% if d.percentage and d.percentage|float > 0 %}{% if d.category == 'Dispatch Fee' %} ({{ "%g"|format(d.percentage|float) }}% of gross){% else %} ({{ "%g"|format(d.percentage|float) }}% of ${{ "{:,.2f}".format((d.base_amount if (d.base_amount and d.base_amount|float > 0) else d.amount)|float) }}){% endif %}{% endif %}</td>
-          <td style="width: 18%;">{{ d.category }}</td>
+          <td style="width: 18%;">{{ d.category }}{% if d.deduct_from_driver_income %} <strong>(Direct)</strong>{% endif %}</td>
           <td style="width: 16%;">{{ d.note or '' }}</td>
           <td style="width: 12%;">{{ d.deduction_date|us_date }}</td>
           <td style="width: 10%;" class="text-right">-{{ d.amount|num }}</td>
@@ -426,8 +426,8 @@
           <td colspan="3">Deductions</td>
         </tr>
         <tr>
-          <td>Total Other Deductions:</td>
-          <td class="text-right">-{{ settlement.total_deductions|num }}</td>
+          <td>{% if direct_driver_deductions and direct_driver_deductions|float > 0 %}Shared / Standard Deductions:{% else %}Total Other Deductions:{% endif %}</td>
+          <td class="text-right">-{{ (shared_deductions if (direct_driver_deductions and direct_driver_deductions|float > 0) else settlement.total_deductions)|num }}</td>
           <td class="text-right">-{{ ytd.total_deductions|num }}</td>
         </tr>
         <tr>
@@ -437,13 +437,20 @@
         </tr>
         {% if settlement.operator_type == 'Percentage Operator' %}
         <tr>
-          <td>Total Load Earnings &minus; Total Deductions:</td>
+          <td>Total Load Earnings &minus; {% if direct_driver_deductions and direct_driver_deductions|float > 0 %}Shared Deductions{% else %}Total Deductions{% endif %}:</td>
           <td class="text-right">${{ "{:,.2f}".format(net_before_operator|float) }}</td>
           <td class="text-right"></td>
         </tr>
         <tr>
-          <td>Operator Share Rate:</td>
-          <td class="text-right">{{ settlement.operator_percentage }}%</td>
+          <td>Operator Share Rate ({{ settlement.operator_percentage }}%):</td>
+          <td class="text-right">${{ "{:,.2f}".format((operator_share_earnings if operator_share_earnings is defined else settlement.net_settlement)|float) }}</td>
+          <td class="text-right"></td>
+        </tr>
+        {% endif %}
+        {% if direct_driver_deductions and direct_driver_deductions|float > 0 %}
+        <tr>
+          <td><strong>Direct Deduction from Driver Income:</strong></td>
+          <td class="text-right"><strong>-{{ direct_driver_deductions|num }}</strong></td>
           <td class="text-right"></td>
         </tr>
         {% endif %}
